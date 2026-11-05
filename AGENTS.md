@@ -1,7 +1,10 @@
 # Amigo Secreto
 
 ## Alcance y flujo
-- Trabajar por fases. La fase 1 es una demo local; no iniciar la fase 2 hasta la revisión del usuario.
+- Trabajar por fases. Fases 1 y 2 aprobadas. Fase 3 autorizada tras verificar Supabase local, migraciones, pgTAP y linter SQL. Detenerse antes de Fase 4.
+- Mantener demo separada del acceso real. Organizador: correo verificado y PKCE; participantes: Auth anónimo, invitación de un uso de 7 días. Acceso hasta terminar el día posterior al evento, máximo 90 días. Persistencia mediante SDK oficial y cierre de sesión visible.
+- Reemitir debe revocar accesos anteriores sin tocar asignaciones. USD y America/Panama por defecto.
+- Participantes y organizadores usarán Supabase Auth; `private.participant_sessions` solo almacena metadatos de autorización ligados a sesiones Auth reales.
 - No desplegar ni crear recursos de pago sin autorización explícita.
 - Mantener interfaz, errores y documentación en español.
 - Conservar datos demo aislados en `src/demo`; no presentarlos como datos reales.

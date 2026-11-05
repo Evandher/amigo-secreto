@@ -1,0 +1,168 @@
+import { createClient } from 'npm:@supabase/supabase-js@2.119.0'
+import {
+  createInvitationToken,
+  hashToken,
+  InputError,
+  isUuid,
+  validateCommand,
+} from '../_shared/validation.ts'
+
+const url = Deno.env.get('SUPABASE_URL')!
+const publicKey = Deno.env.get('SUPABASE_ANON_KEY')!
+const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+const origins = (
+  Deno.env.get('APP_ORIGINS') ??
+  'http://localhost:5173,http://localhost:5174,http://127.0.0.1:5173,http://127.0.0.1:5174'
+)
+  .split(',')
+  .map((v) => v.trim())
+const admin = createClient(url, serviceKey, {
+  auth: { persistSession: false, autoRefreshToken: false },
+})
+Deno.serve(async (req) => {
+  const origin = req.headers.get('origin')
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+    Pragma: 'no-cache',
+    'Referrer-Policy': 'no-referrer',
+    Vary: 'Origin',
+    'Access-Control-Allow-Headers':
+      'authorization, apikey, content-type, x-client-info',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  }
+  if (origin && origins.includes(origin))
+    headers['Access-Control-Allow-Origin'] = origin
+  const response = (status: number, message: unknown) =>
+    new Response(JSON.stringify(message), { status, headers })
+  if (origin && !origins.includes(origin))
+    return response(403, { error: 'Origen no permitido.' })
+  if (req.method === 'OPTIONS')
+    return new Response(null, { status: 204, headers })
+  if (req.method !== 'POST')
+    return response(405, { error: 'Método no admitido.' })
+  try {
+    const bearer = req.headers.get('authorization') ?? ''
+    if (bearer.length > 8192 || !/^Bearer [^\s]+$/i.test(bearer))
+      return response(401, { error: 'Inicia sesión para continuar.' })
+    const jwt = bearer.slice(7)
+    const scoped = createClient(url, publicKey, {
+      global: { headers: { Authorization: bearer } },
+      auth: { persistSession: false, autoRefreshToken: false },
+    })
+    // Firma/claims verificados y usuario vigente en Auth; no se decodifican JWT manualmente.
+    const claimsResult = await scoped.auth.getClaims(jwt)
+    const claims = claimsResult.data?.claims
+    if (
+      claimsResult.error ||
+      !claims ||
+      claims.role !== 'authenticated' ||
+      !isUuid(claims.sub) ||
+      !isUuid(claims.session_id)
+    )
+      return response(401, { error: 'Tu sesión terminó. Vuelve a entrar.' })
+    const requestLimit = await admin.rpc('access_rate_limit', {
+      p_actor: claims.sub,
+      p_action: 'request',
+      p_token_hash: null,
+    })
+    if (requestLimit.error)
+      return response(503, {
+        error: 'No pudimos comprobar los límites. Intenta más tarde.',
+      })
+    if (!requestLimit.data) {
+      headers['Retry-After'] = '60'
+      return response(429, {
+        error:
+          'Demasiadas solicitudes. Espera un minuto antes de volver a intentar.',
+      })
+    }
+    const userResult = await scoped.auth.getUser(jwt)
+    const user = userResult.data.user
+    if (userResult.error || !user || claims.sub !== user.id)
+      return response(401, { error: 'Tu sesión terminó. Vuelve a entrar.' })
+    const reader = req.body?.getReader()
+    if (!reader) return response(400, { error: 'Solicitud vacía.' })
+    let size = 0,
+      raw = ''
+    const decoder = new TextDecoder()
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      size += value.length
+      if (size > 32768) {
+        await reader.cancel()
+        return response(413, { error: 'El formulario es demasiado grande.' })
+      }
+      raw += decoder.decode(value, { stream: true })
+    }
+    raw += decoder.decode()
+    let body: unknown
+    try {
+      body = JSON.parse(raw)
+    } catch {
+      return response(400, { error: 'Solicitud inválida.' })
+    }
+    const command = validateCommand(body)
+    let token: string | undefined,
+      tokenHash: string | null = null
+    if (command.action === 'redeem_invitation') {
+      tokenHash = await hashToken(command.data.token as string)
+      command.data = { token_hash: tokenHash }
+    }
+    const limit = await admin.rpc('access_rate_limit', {
+      p_actor: user.id,
+      p_action: command.action,
+      p_token_hash: tokenHash,
+    })
+    if (limit.error)
+      return response(503, {
+        error: 'No pudimos comprobar los límites. Intenta más tarde.',
+      })
+    if (!limit.data) {
+      const redeem = command.action === 'redeem_invitation'
+      headers['Retry-After'] = redeem ? '900' : '3600'
+      return response(429, {
+        error: redeem
+          ? 'Demasiados intentos. Espera 15 minutos antes de volver a intentar.'
+          : 'Has creado muchas invitaciones. Espera una hora antes de volver a intentar.',
+      })
+    }
+    if (['add_participant', 'issue_invitation'].includes(command.action)) {
+      token = createInvitationToken()
+      command.data.token_hash = await hashToken(token)
+    }
+    const result = await admin.rpc('access_command', {
+      p_actor: user.id,
+      p_session: claims.session_id,
+      p_action: command.action,
+      p_data: command.data,
+    })
+    if (result.error)
+      return response(result.error.code === '42501' ? 403 : 400, {
+        error:
+          result.error.code === '42501'
+            ? 'No tienes acceso a esta operación.'
+            : 'No se pudo guardar. Revisa los datos y el estado del evento.',
+      })
+    if (result.data?.error === 'session_renewal_required')
+      return response(409, {
+        error:
+          'El organizador renovó tu invitación. Necesitas iniciar una sesión nueva para utilizarla.',
+        code: 'session_renewal_required',
+      })
+    if (result.data?.error === 'invite_invalid')
+      return response(400, {
+        error: 'La invitación no está disponible. Solicita un enlace nuevo.',
+      })
+    return response(200, { data: result.data, ...(token ? { token } : {}) })
+  } catch (error) {
+    // No registrar cuerpos, credenciales ni enlaces.
+    return response(error instanceof InputError ? 400 : 503, {
+      error:
+        error instanceof InputError
+          ? error.message
+          : 'No pudimos completar la solicitud. Intenta de nuevo.',
+    })
+  }
+})

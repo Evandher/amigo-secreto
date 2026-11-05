@@ -1,0 +1,161 @@
+import { ParticipantAvatar } from '../components/ParticipantAvatar'
+import { PageHeading } from '../components/PageHeading'
+import { useEventWorkspace } from '../hooks/EventWorkspaceContext'
+import { Check, Clock3, Plus } from 'lucide-react'
+import { useState } from 'react'
+import { Modal } from '../components/UI'
+export function ParticipantsPage() {
+  const { people, setPeople, setModal, count, live } = useEventWorkspace()
+  const [editing, setEditing] = useState<{ id: string; name: string } | null>(
+    null,
+  )
+  return (
+    <>
+      <PageHeading
+        title="Un lugar para todos"
+        description={`${count} confirmados · ${live?.total ?? people.length} ${(live?.total ?? people.length) === 1 ? 'participante' : 'participantes'}${live ? '' : ' de demostración'}`}
+      >
+        {(!live || live.role === 'organizer') && (
+          <button
+            className="primary"
+            onClick={() => setModal('invite')}
+            disabled={people.length >= 15 || live?.busy}
+          >
+            <Plus size={17} /> Invitar
+          </button>
+        )}
+      </PageHeading>
+      <section className="card people-list">
+        {people.length === 0 && (
+          <p className="empty-state">
+            La tradición comienza con una invitación. Agrega a tu primer
+            familiar.
+          </p>
+        )}
+        {people.map((p) => (
+          <div className="person" key={p.id}>
+            <ParticipantAvatar participant={p} />
+            <div>
+              <strong>{p.name}</strong>
+              <small>
+                {live
+                  ? p.id === live.ownParticipantId
+                    ? 'Tu participación'
+                    : 'Participante'
+                  : p.id === people[0].id
+                    ? 'Organizadora · Demo'
+                    : 'Participante demo'}
+              </small>
+            </div>
+            <span className={`status ${p.confirmed ? 'confirmed' : ''}`}>
+              {p.confirmed ? <Check size={14} /> : <Clock3 size={14} />}{' '}
+              {p.confirmed ? 'Confirmado' : 'Pendiente'}
+            </span>
+            {!p.confirmed && (!live || p.id === live.ownParticipantId) && (
+              <button
+                className="text-button"
+                disabled={live?.busy}
+                onClick={() =>
+                  live
+                    ? void live.run('confirm_participation')
+                    : setPeople(
+                        people.map((x) =>
+                          x.id === p.id ? { ...x, confirmed: true } : x,
+                        ),
+                      )
+                }
+              >
+                {live ? 'Confirmar participación' : 'Confirmar demo'}
+              </button>
+            )}
+            {live?.role === 'organizer' && (
+              <div className="person-actions">
+                <button
+                  className="text-button"
+                  disabled={live.busy}
+                  onClick={() =>
+                    void live.run('issue_invitation', { participant_id: p.id })
+                  }
+                >
+                  Reemitir enlace
+                </button>
+                <button
+                  className="text-button"
+                  disabled={live.busy}
+                  onClick={() =>
+                    void live.run('revoke_invitation', { participant_id: p.id })
+                  }
+                >
+                  Revocar acceso
+                </button>
+                <button
+                  className="text-button"
+                  disabled={live.busy}
+                  onClick={() => setEditing({ id: p.id, name: p.name })}
+                >
+                  Administrar
+                </button>
+              </div>
+            )}
+          </div>
+        ))}
+      </section>
+      <p className="footnote">
+        {live
+          ? 'Cada persona confirma desde su acceso privado. Reemitir un enlace revoca los enlaces y accesos anteriores de esa persona, conservando su participación.'
+          : 'En la versión conectada, cada persona confirmará desde su sesión privada. Aquí puedes simular ese estado.'}
+      </p>
+      {editing && live && (
+        <Modal title="Administrar participante" close={() => setEditing(null)}>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault()
+              const name = String(
+                new FormData(e.currentTarget).get('name'),
+              ).trim()
+              if (
+                await live.run('rename_participant', {
+                  participant_id: editing.id,
+                  name,
+                })
+              )
+                setEditing(null)
+            }}
+          >
+            <label>
+              Nombre completo
+              <input
+                name="name"
+                required
+                minLength={2}
+                maxLength={80}
+                defaultValue={editing.name}
+              />
+            </label>
+            <button className="primary" disabled={live.busy}>
+              Guardar nombre
+            </button>
+          </form>
+          <p>
+            Quitar a {editing.name} eliminará sus deseos y accesos. Esta opción
+            solo está disponible antes del sorteo.
+          </p>
+          <button
+            className="text-button danger-button"
+            disabled={live.busy}
+            onClick={async () => {
+              if (
+                await live.run('remove_participant', {
+                  participant_id: editing.id,
+                })
+              )
+                setEditing(null)
+            }}
+          >
+            Quitar del evento
+          </button>
+        </Modal>
+      )}
+    </>
+  )
+}
