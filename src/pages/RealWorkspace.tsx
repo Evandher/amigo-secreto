@@ -63,6 +63,9 @@ export function RealWorkspace({
         ...workspace.state,
         count: snapshot.confirmed,
         live: {
+          published: snapshot.event.status === 'published',
+          prepareDraw: workspace.prepareDraw,
+          getResult: workspace.getResult,
           role: snapshot.role,
           ownParticipantId: snapshot.participant_id,
           total: snapshot.total,

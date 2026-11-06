@@ -1,7 +1,7 @@
 # Amigo Secreto
 
 ## Alcance y flujo
-- Trabajar por fases. Fases 1 y 2 aprobadas. Fase 3 autorizada tras verificar Supabase local, migraciones, pgTAP y linter SQL. Detenerse antes de Fase 4.
+- Trabajar por fases. Fases 1–4 aprobadas. Fase 5 autorizada: preparar producción y documentar Supabase/Vercel, sin crear recursos remotos ni desplegar. Detenerse antes de la publicación real.
 - Mantener demo separada del acceso real. Organizador: correo verificado y PKCE; participantes: Auth anónimo, invitación de un uso de 7 días. Acceso hasta terminar el día posterior al evento, máximo 90 días. Persistencia mediante SDK oficial y cierre de sesión visible.
 - Reemitir debe revocar accesos anteriores sin tocar asignaciones. USD y America/Panama por defecto.
 - Participantes y organizadores usarán Supabase Auth; `private.participant_sessions` solo almacena metadatos de autorización ligados a sesiones Auth reales.

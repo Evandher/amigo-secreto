@@ -52,9 +52,15 @@ describe('configuración pública sin secretos', () => {
       ).toThrow('publicable')
     },
   )
-  it('rechaza nombres de variables VITE que contienen secretos de servidor', () => {
-    expect(() =>
-      readSupabaseConfig({ VITE_SUPABASE_SERVICE_ROLE_KEY: 'NO_ES_REAL' }),
-    ).toThrow('secretos')
+  it.each([
+    'VITE_SUPABASE_SERVICE_ROLE_KEY',
+    'VITE_TURNSTILE_SECRET_KEY',
+    'VITE_SMTP_PASSWORD',
+    'VITE_DATABASE_URL',
+    'VITE_ACCESS_TOKEN',
+  ])('rechaza la variable privilegiada %s', (name) => {
+    expect(() => readSupabaseConfig({ [name]: 'NO_ES_REAL' })).toThrow(
+      'secretos',
+    )
   })
 })

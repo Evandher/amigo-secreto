@@ -6,6 +6,11 @@ import { accessRequest, AccessError } from '../services/supabase/access'
 import type { EventRow } from '../services/supabase/database.types'
 import type { captureArrival } from '../services/supabase/arrival'
 import { RealWorkspace } from './RealWorkspace'
+import { AuthCaptcha } from '../components/AuthCaptcha'
+import {
+  requireCaptchaToken,
+  turnstileSiteKey,
+} from '../services/supabase/captcha'
 
 export function AccessApp({
   client,
@@ -28,6 +33,8 @@ export function AccessApp({
   const [invitePending, setInvitePending] = useState(arrival.invitation)
   const [renewalRequired, setRenewalRequired] = useState(false)
   const [organizerLogin, setOrganizerLogin] = useState(false)
+  const [captchaToken, setCaptchaToken] = useState('')
+  const [captchaReset, setCaptchaReset] = useState(0)
   const init = useRef<Promise<void> | null>(null)
   useEffect(() => {
     if (!client) {
@@ -170,9 +177,19 @@ export function AccessApp({
               Canjea tu enlace personal para entrar. No necesitas crear una
               contraseña.
             </p>
+            {(!session || (renewalRequired && session.user.is_anonymous)) && (
+              <AuthCaptcha onToken={setCaptchaToken} resetKey={captchaReset} />
+            )}
             <button
               className="primary"
-              disabled={busy || !arrival.token}
+              disabled={
+                busy ||
+                !arrival.token ||
+                (!!turnstileSiteKey &&
+                  (!session ||
+                    (renewalRequired && session.user.is_anonymous)) &&
+                  !captchaToken)
+              }
               onClick={async () => {
                 setBusy(true)
                 setError('')
@@ -197,7 +214,16 @@ export function AccessApp({
                     current = await client.auth.getSession()
                   }
                   if (!current.data.session) {
-                    const login = await client.auth.signInAnonymously()
+                    const login = await client.auth.signInAnonymously({
+                      options: {
+                        captchaToken: requireCaptchaToken(
+                          turnstileSiteKey,
+                          captchaToken,
+                        ),
+                      },
+                    })
+                    setCaptchaToken('')
+                    setCaptchaReset((n) => n + 1)
                     if (login.error)
                       throw new Error(
                         'No pudimos iniciar tu acceso privado. Espera unos minutos e intenta de nuevo.',
@@ -268,6 +294,17 @@ export function AccessApp({
                 setBusy(true)
                 setError('')
                 setMessage('')
+                let verifiedCaptcha: string | undefined
+                try {
+                  verifiedCaptcha = requireCaptchaToken(
+                    turnstileSiteKey,
+                    captchaToken,
+                  )
+                } catch (e) {
+                  setError((e as Error).message)
+                  setBusy(false)
+                  return
+                }
                 if (session?.user.is_anonymous) {
                   const out = await client.auth.signOut({ scope: 'local' })
                   if (out.error) {
@@ -282,8 +319,11 @@ export function AccessApp({
                   email,
                   options: {
                     emailRedirectTo: `${location.origin}/auth/callback`,
+                    captchaToken: verifiedCaptcha,
                   },
                 })
+                setCaptchaToken('')
+                setCaptchaReset((n) => n + 1)
                 if (result.error)
                   setError(
                     'No pudimos enviar el enlace. Revisa tu correo y espera unos minutos antes de intentar de nuevo.',
@@ -305,7 +345,11 @@ export function AccessApp({
                   maxLength={254}
                 />
               </label>
-              <button className="primary" disabled={busy}>
+              <AuthCaptcha onToken={setCaptchaToken} resetKey={captchaReset} />
+              <button
+                className="primary"
+                disabled={busy || (!!turnstileSiteKey && !captchaToken)}
+              >
                 {busy ? 'Enviando…' : 'Recibir mi enlace de acceso'}
               </button>
             </form>

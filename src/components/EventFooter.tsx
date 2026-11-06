@@ -6,7 +6,7 @@ export function EventFooter() {
       <Brand />
       <span>Hecho para compartir, pensado para guardar secretos.</span>
       <span className="footer-leaf">
-        <Leaf size={16} /> Con cariño, siempre.
+        <Leaf size={16} /> © {new Date().getFullYear()} Evandev
       </span>
     </footer>
   )

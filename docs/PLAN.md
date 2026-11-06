@@ -24,7 +24,7 @@ Criterio: instalación reproducible, lint/typecheck/tests/build correctos, naveg
 
 Consultar `ARQUITECTURA.md` y `VERIFICACION-FASE-2.md` para decisiones y límites concretos.
 
-## Fase 3 · Acceso privado (implementada para revisión)
+## Fase 3 · Acceso privado (aprobada)
 - [x] Organizador con correo verificado, PKCE y plantillas en español.
 - [x] Crear/editar eventos; administrar participantes y restricciones en servidor.
 - [x] Generar invitaciones individuales, criptográficas, de un uso y 7 días.
@@ -37,18 +37,37 @@ Consultar `ARQUITECTURA.md` y `VERIFICACION-FASE-2.md` para decisiones y límite
 - [x] Límites persistentes, cuerpos acotados y errores sin datos sensibles.
 - [x] Integración HTTP real, pgTAP, linter SQL, lint, tipos y build.
 - [x] Revisión de escritorio/móvil, teclado, persistencia y cierre de sesión en navegador.
-- [ ] Revisión del usuario antes de comenzar la Fase 4.
+- [x] Revisión del usuario: aprobada antes de comenzar Fase 4.
 
-Resultados concretos y límites en `VERIFICACION-FASE-3.md`. No hay algoritmo de sorteo, despliegue ni recursos remotos creados.
+Resultados históricos y límites en `VERIFICACION-FASE-3.md`.
 
-## Fase 4 · Sorteo seguro (pendiente)
-Backtracking aleatorizado con Web Crypto, prevalidación de restricciones e imposibilidad. Solo participantes confirmados, entre 6 y 15. Operación exclusivamente backend, bloqueo del evento e idempotencia. Publicación atómica de todas las asignaciones y transición de estado mediante transacción SQL. Pruebas de propiedades: no autoasignaciones, unicidad, restricciones, imposibilidad, concurrencia y reversión. Organizador sin acceso general a asignaciones.
+## Fase 4 · Sorteo seguro (aprobada)
+- [x] Backtracking con Web Crypto y detección de imposibilidad por matching.
+- [x] Solo 6–15 confirmados; sin autoasignaciones y restricciones bidireccionales.
+- [x] Publicación backend atómica, bloqueo de evento, huella de revisión e idempotencia.
+- [x] Confirmación explícita, estados de publicación y bloqueo de cambios incompatibles.
+- [x] Revelación animada y deseos del destinatario, solo mediante sesión propia.
+- [x] Pruebas reales de concurrencia, reversión, privacidad, recuperación y cardinalidad.
+- [x] Revisión del usuario: Fase 4 aprobada.
 
-## Fase 5 · Integración de experiencia privada (pendiente)
-La conexión, deseos y aislamiento entre eventos se implementaron al completar el acceso real en Fase 3. Después del sorteo, conectar la revelación del destinatario y sus deseos, y completar estados de publicación/reintento sin exponer asignaciones ajenas.
+Decisiones estadísticas y resultados en `VERIFICACION-FASE-4.md`. Sin despliegue ni recursos remotos.
 
-## Fase 6 · Calidad y preparación de despliegue (pendiente)
-Pruebas de integración RLS/Edge Functions y recorridos completos. Validar accesibilidad, móvil, reducción de movimiento y errores. Documentar variables, comandos CLI, migraciones, secretos, rollback y Vercel. Ejecutar lint, typecheck, tests y build. Desplegar únicamente con autorización; no crear recursos de pago sin permiso.
+## Fase 5 · Preparación de producción (preparada para revisión)
+Alcance actualizado por solicitud del usuario; la experiencia privada se completó en Fases 3–4.
+- [x] Revisar Auth, RLS, Edge, secretos, CORS, invitaciones y permisos.
+- [x] Preparar Turnstile para correo y altas anónimas, sin servicios de pago obligatorios.
+- [x] Preparar variables públicas/servidor y guardia de configuración productiva.
+- [x] Revisar siete migraciones con manifiesto SHA-256, sin cambiar sorteo ni SQL.
+- [x] Configurar SPA/cabeceras Vercel y desactivar publicación automática por Git.
+- [x] Documentar proyecto remoto, callbacks exactos, SMTP y límites gratuitos.
+- [x] Preparar checklist y recuperación sin modificar asignaciones.
+- [x] Ejecutar regresión local y verificaciones de preparación.
+- [ ] Revisión del usuario; detenerse antes de crear recursos o desplegar.
+
+Procedimiento en `PRODUCCION.md`; resultados y límites en `VERIFICACION-FASE-5.md`.
+
+## Publicación real (no autorizada)
+Crear recursos y configurar credenciales únicamente tras autorización. Revisar dry-run remoto, aplicar migraciones no destructivas sobre el destino aprobado, desplegar Edge/Vercel y completar pruebas reales de SMTP/CAPTCHA/aislamiento antes de anunciar a la familia. La preparación local no constituye esa verificación remota.
 
 ## Decisiones confirmadas
 - Supabase Auth con correo verificado/PKCE para organizador y Auth anónimo para participantes.

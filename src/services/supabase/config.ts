@@ -6,7 +6,11 @@ export function readSupabaseConfig(
 ): SupabasePublicConfig | null {
   if (
     Object.keys(env).some(
-      (key) => key.startsWith('VITE_') && /SERVICE_ROLE|SECRET/i.test(key),
+      (key) =>
+        key.startsWith('VITE_') &&
+        /SERVICE_ROLE|SECRET|PASSWORD|DATABASE_URL|SMTP|ACCESS_TOKEN|PRIVATE_KEY/i.test(
+          key,
+        ),
     )
   ) {
     throw new Error(

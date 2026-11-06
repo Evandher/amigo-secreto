@@ -2,11 +2,13 @@
 
 Aplicación familiar navideña, mobile-first y en español para intercambios de 6 a 15 personas.
 
-**Estado: Fase 3 implementada para revisión.** Acceso real con Supabase local, invitaciones privadas y persistencia. El modo demo sigue separado. No hay algoritmo real de sorteo, despliegues ni recursos remotos creados. Las Fases 1 y 2 están aprobadas; la verificación pendiente de Supabase se completó antes de comenzar esta fase.
+**Estado: Fase 5 preparada para revisión, sin despliegue.** Las Fases 1–4 están aprobadas. Acceso privado, sorteo transaccional y revelación individual funcionan en Supabase local. Se prepararon configuración productiva, Turnstile, cabeceras Vercel y guías de publicación/recuperación. No hay recursos remotos creados; la demo sigue separada.
+
+Para conectar y publicar después de autorizarlo: **[guía paso a paso de Supabase y Vercel](docs/PRODUCCION.md)**, [checklist](docs/CHECKLIST-PUBLICACION.md), [costos](docs/COSTOS-Y-OPERACION.md) y [recuperación](docs/RECUPERACION.md).
 
 ## Arranque local
 
-Requiere Node.js 22.12+, npm y Docker con motor activo y contenedores Linux. Desde el proyecto:
+Requiere Node.js 22.x (22.14 o posterior recomendado), npm y Docker con motor activo y contenedores Linux. Desde el proyecto:
 
 ```sh
 npm ci
@@ -43,7 +45,9 @@ Abrir la dirección de Vite. Los puertos locales autorizados son 5173 y 5174, co
 4. Agregar familiares desde Participantes. Copiar cada enlace individual o abrir WhatsApp para compartirlo manualmente.
 5. El participante abre su enlace y pulsa «Aceptar invitación privada»: se inicia Auth anónimo oficial y se canjea el secreto.
 6. Confirmar participación y guardar hasta tres deseos. Solo la persona puede confirmar su ficha y editar sus deseos.
-7. Cerrar sesión con el botón visible, especialmente en un equipo compartido.
+7. El organizador pulsa «Preparar el sorteo»: revisa confirmados, restricciones y viabilidad. Marca la confirmación explícita y publica. Solo entran de 6 a 15 confirmados; los pendientes quedan fuera.
+8. Cada participante abre «Mi amigo secreto» y «Abrir mi regalo» para ver únicamente su destinatario y sus deseos. Puede volver a consultarlos; el resultado no cambia.
+9. Cerrar sesión con el botón visible, especialmente en un equipo compartido.
 
 Los enlaces de invitación se usan una vez y vencen a los 7 días. Las autorizaciones vencen al terminar el día posterior al intercambio, o a los 90 días desde su emisión, lo que ocurra antes. Una identidad Auth representa una sola persona activa por evento. El organizador también puede participar abriendo su propia invitación con su sesión oficial existente.
 
@@ -63,6 +67,7 @@ La demo usa únicamente datos ficticios de `src/demo`; sus cambios viven en memo
 VITE_SUPABASE_URL=
 VITE_SUPABASE_PUBLISHABLE_KEY=
 VITE_APP_MODE=demo
+VITE_TURNSTILE_SITE_KEY=
 ```
 
 Usar `sb_publishable_*`. Para abrir el acceso real en la raíz, elegir `VITE_APP_MODE=live`; las entradas explícitas `?modo=real` y `?modo=demo` continúan disponibles. El build rechaza configuración parcial o privilegiada. No colocar `service_role`, `sb_secret_*` ni contraseñas de BD en variables `VITE_*`. La factoría solo referencia las dos variables públicas que necesita; no inyecta el entorno completo en el bundle.
@@ -83,11 +88,14 @@ npm run db:lint
 npm run test:integration
 npm run format:check
 npm run build
+npm run check:release
 ```
 
 `test:integration` usa correo local, Auth real, Edge Functions, PostgREST y PostgreSQL. Solo se ejecuta contra la pila local y limpia sus eventos y cuentas ficticias. No reemplaza estas verificaciones con mocks. Vitest también conserva las pruebas SQL embebidas de desarrollo y pruebas de validación/configuración.
 
 Para reconstruir SOLO la BD local desde las migraciones (borra sus datos), ejecutar `npm run db:reset`. Para detener la pila conservando sus volúmenes, `npm run db:stop`. No hay seed automático, proyecto remoto enlazado ni comandos de despliegue ejecutados.
+
+`npm run check:production` valida variables públicas productivas sin conectar servicios. Con `.env.local` de Docker debe rechazar la configuración; faltan URL/clave de proyecto remoto y site key Turnstile reales. Preparar `.env.production.local` ignorado desde `deploy/frontend.env.example` cuando existan. Vercel Production ejecuta la misma guardia automáticamente. `npm run preview:production` revisa localmente `dist` con las rutas/cabeceras Vercel; no despliega ni sustituye comprobar el destino real.
 
 ## Estructura
 
@@ -111,14 +119,16 @@ tests/                  # Pruebas de validación, URL e integridad SQL
 docs/                   # Decisiones, plan y resultados reales
 ```
 
-La paleta, composición, animaciones con reducción de movimiento y navegación de la demo se conservan. El SDK del acceso real se carga bajo demanda. El botón de sorteo real permanece deshabilitado; la revelación ficticia solo existe en la demo.
+La paleta, composición, animaciones con reducción de movimiento y navegación de la demo se conservan. El SDK del acceso real se carga bajo demanda. El sorteo real funciona solo desde el acceso privado del organizador; la revelación ficticia solo existe en la demo.
 
 ## Seguridad y límites de alcance
 
-Ocho tablas con RLS, UUID y FKs. Los hashes de invitaciones, autorizaciones y contadores viven en `private`, fuera de la API. No hay DML directo para usuarios de navegador ni una RPC privilegiada ejecutable con su rol. Cada petición sensible verifica firma, usuario y sesión Auth; el servidor deriva la identidad y el participante. Un organizador no recibe lectura global de deseos ni asignaciones.
+Nueve tablas con RLS, UUID y FKs. Los hashes de invitaciones, autorizaciones, contadores y registro de publicación viven en `private`, fuera de la API. No hay DML directo para usuarios de navegador ni una RPC privilegiada ejecutable con su rol. Cada petición sensible verifica firma, usuario y sesión Auth; el servidor deriva la identidad y el participante. Un organizador no recibe lectura global de deseos ni asignaciones.
 
 El canje es transaccional, limita intentos y publica solo el permiso de acceso a la sesión correcta. Los límites generales incluyen cuerpos inválidos. Los errores no devuelven detalles SQL ni registran JWT, secretos o enlaces. Los enlaces privados se retiran de la barra antes de inicializar el cliente Auth. La política `verify_jwt=false` desactiva únicamente el verificador de gateway heredado: el handler verifica los JWT mediante `getClaims` y `getUser`, y falla cerrado.
 
-`vercel.json` solo prepara las rutas `/auth/callback` y `/invitacion` y cabeceras de seguridad. No se ha desplegado. SMTP real, dominio, orígenes y protección anti-bots de Auth se configurarán antes de cualquier exposición pública y con autorización. No se ha implementado el sorteo ni se ha iniciado la Fase 4.
+El algoritmo usa backtracking, Web Crypto y poda de matching. Evita el orden fijo de inserción, pero no garantiza distribución uniforme entre todas las soluciones válidas. La publicación bloquea el evento y revalida su huella y cada asignación en una sola transacción. Los reintentos devuelven la publicación existente, sin repetir el sorteo. No se permiten cambios del padrón, fecha, presupuesto o restricciones después de publicar; deseos y reemisión/revocación de acceso siguen disponibles.
 
-Consultar [arquitectura](docs/ARQUITECTURA.md), [verificación de Fase 3](docs/VERIFICACION-FASE-3.md) y [plan por fases](docs/PLAN.md).
+`vercel.json` prepara hosting estático, rutas y cabeceras de seguridad, con despliegues automáticos por Git desactivados. Turnstile se carga solo en acceso real cuando hay site key y entrega su token al SDK de Auth; el secreto y la validación real se configuran en Supabase Auth. El backend remoto exige `APP_ORIGINS` exacto por HTTPS y permite pausar operaciones con `ACCESS_DISABLED=true`. Estas configuraciones remotas y el SMTP requieren intervención; no se han activado ni publicado.
+
+Consultar [arquitectura](docs/ARQUITECTURA.md), [decisiones del sorteo](docs/VERIFICACION-FASE-4.md), [verificación de Fase 5](docs/VERIFICACION-FASE-5.md) y [plan por fases](docs/PLAN.md).

@@ -6,3 +6,5 @@ dist/
 *.tsbuildinfo
 .vercel/
 output/
+backups/
+*.dump

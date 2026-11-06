@@ -15,6 +15,9 @@ const fields: Record<string, string[]> = {
   save_wishes: ['event_id', 'wishes'],
   add_restriction: ['event_id', 'first', 'second'],
   remove_restriction: ['event_id', 'restriction_id'],
+  draw_preview: ['event_id'],
+  draw_execute: ['event_id', 'revision', 'request_id', 'confirmed'],
+  my_result: ['event_id'],
 }
 export function isUuid(value: unknown): value is string {
   return (
@@ -65,9 +68,17 @@ export function validateCommand(input: unknown): Command {
     'restriction_id',
     'first',
     'second',
+    'request_id',
   ])
     if (key in values && !isUuid(values[key]))
       throw new InputError('Referencia inválida.')
+  if (
+    body.action === 'draw_execute' &&
+    (values.confirmed !== true ||
+      typeof values.revision !== 'string' ||
+      !/^[0-9a-f]{32}$/.test(values.revision))
+  )
+    throw new InputError('Revisa el sorteo y confirma su publicación.')
   if ('name' in values)
     values.name = text(
       values.name,

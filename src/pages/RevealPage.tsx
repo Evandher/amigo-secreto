@@ -1,6 +1,7 @@
 import { useEventWorkspace } from '../hooks/EventWorkspaceContext'
 import { Check, Gift, Heart, LockKeyhole, Sparkles } from 'lucide-react'
 import { motion } from 'motion/react'
+import { PrivateGift } from '../components/PrivateGift'
 export function RevealPage() {
   const { revealed, setRevealed, confirmed, setConfirmed, live, people } =
     useEventWorkspace()
@@ -9,29 +10,40 @@ export function RevealPage() {
     return (
       <section className="card reveal-card">
         <span className="overline">UN SECRETO MUY ESPECIAL</span>
-        <h2>Tu ilusión tiene un lugar</h2>
-        <div className="reveal-gift">
-          <Gift size={90} strokeWidth={1} />
-        </div>
-        {!own ? (
-          <p>
-            Si también vas a participar, abre tu propia invitación personal.
-          </p>
-        ) : own.confirmed ? (
-          <>
-            <p>¡Tu participación está confirmada!</p>
-            <p>El organizador te avisará cuando el sorteo esté listo.</p>
-          </>
+        {live.published && own?.confirmed ? (
+          <PrivateGift />
         ) : (
           <>
-            <p>Confirma que participarás en este intercambio.</p>
-            <button
-              className="primary"
-              disabled={live.busy}
-              onClick={() => void live.run('confirm_participation')}
-            >
-              <Check size={17} /> Confirmar mi participación
-            </button>
+            <h2>Tu ilusión tiene un lugar</h2>
+            <div className="reveal-gift">
+              <Gift size={90} strokeWidth={1} />
+            </div>
+            {!own ? (
+              <p>
+                Si también vas a participar, abre tu propia invitación personal.
+              </p>
+            ) : live.published ? (
+              <p>
+                No estabas confirmado al publicar y quedaste fuera de este
+                sorteo.
+              </p>
+            ) : own.confirmed ? (
+              <>
+                <p>¡Tu participación está confirmada!</p>
+                <p>El organizador te avisará cuando el sorteo esté listo.</p>
+              </>
+            ) : (
+              <>
+                <p>Confirma que participarás en este intercambio.</p>
+                <button
+                  className="primary"
+                  disabled={live.busy}
+                  onClick={() => void live.run('confirm_participation')}
+                >
+                  <Check size={17} /> Confirmar mi participación
+                </button>
+              </>
+            )}
           </>
         )}
         <small>

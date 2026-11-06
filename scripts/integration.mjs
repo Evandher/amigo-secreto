@@ -40,7 +40,7 @@ const sql = (query) =>
   ).trim()
 const uuid = (value) => {
   assert.ok(/^[0-9a-f-]{36}$/i.test(value), 'UUID de prueba válido')
-  return `'${value}'`
+  return `'${value}'::uuid`
 }
 function client(pkce = false) {
   const memory = new Map()
@@ -479,25 +479,310 @@ try {
     'Límite persistente: cinco intentos y bloqueo posterior incluso tras canjes fallidos',
   )
 
-  // Fixture fija, NO algoritmo de sorteo. Verifica confidencialidad y reemisión tras publicación.
-  const values = ids
-    .map(
-      (id, i) =>
-        `(${uuid(event.id)},${uuid(id)},${uuid(ids[(i + 1) % ids.length])})`,
-    )
-    .join(',')
-  sql(
-    `begin; update public.participants set status='confirmed',confirmed_at=now() where event_id=${uuid(event.id)}; insert into public.assignments(event_id,giver_id,recipient_id) values ${values}; update public.events set status='published',published_at=now() where id=${uuid(event.id)}; commit;`,
+  const early = (await ok(org, 'draw_preview', { event_id: event.id })).data
+  assert.equal(
+    early.possible,
+    false,
+    'Los no confirmados no entran en el cálculo',
   )
+  assert.equal(
+    (await call(participant, 'draw_preview', { event_id: event.id })).status,
+    403,
+  )
+  assert.equal(
+    (
+      await call(other, 'draw_execute', {
+        event_id: event.id,
+        revision: 'a'.repeat(32),
+        request_id: randomUUID(),
+        confirmed: true,
+      })
+    ).status,
+    403,
+  )
+  assert.equal(
+    (
+      await call(org, 'draw_execute', {
+        event_id: event.id,
+        revision: 'a'.repeat(32),
+        request_id: randomUUID(),
+        confirmed: false,
+      })
+    ).status,
+    400,
+  )
+  assert.equal(
+    (await call(org, 'draw_publish', { event_id: event.id, assignments: [] }))
+      .status,
+    400,
+  )
+  pass(
+    'Sorteo reservado al organizador verificado; confirmación explícita y sin mapas de cliente',
+  )
+  sql(`update public.participants set status='confirmed',confirmed_at=now() where event_id=${uuid(event.id)};
+    insert into public.participants(event_id,name) values(${uuid(event.id)},'Pendiente excluido');
+    insert into public.wishes(event_id,participant_id,slot,description) select event_id,id,2,'Deseo privado '||name from public.participants where event_id=${uuid(event.id)} and status='confirmed';`)
+  const preview = (await ok(org, 'draw_preview', { event_id: event.id })).data
+  assert.equal(preview.confirmed, 6)
+  assert.equal(preview.possible, true)
+  assert.ok(
+    !JSON.stringify(preview).includes('giver_id') &&
+      !JSON.stringify(preview).includes('recipient_id'),
+  )
+  await ok(org, 'add_restriction', {
+    event_id: event.id,
+    first: ids[0],
+    second: ids[1],
+  })
+  assert.equal(
+    (
+      await call(org, 'draw_execute', {
+        event_id: event.id,
+        revision: preview.revision,
+        request_id: randomUUID(),
+        confirmed: true,
+      })
+    ).status,
+    409,
+  )
+  assert.equal(
+    sql(
+      `select count(*) from public.assignments where event_id=${uuid(event.id)}`,
+    ),
+    '0',
+  )
+  pass('Revisión obsoleta rechazada sin resultados parciales')
+  const ready = (await ok(org, 'draw_preview', { event_id: event.id })).data
+  assert.equal(ready.active_restrictions, 1)
+  const requestId = randomUUID()
+  const concurrent = await Promise.all(
+    Array.from({ length: 4 }, (_, i) =>
+      call(org, 'draw_execute', {
+        event_id: event.id,
+        revision: ready.revision,
+        request_id: i < 2 ? requestId : randomUUID(),
+        confirmed: true,
+      }),
+    ),
+  )
+  assert.ok(
+    concurrent.every((r) => r.status === 200 && r.body.data.published === true),
+    'Todos los reintentos observan una publicación única',
+  )
+  assert.equal(
+    sql(
+      `select count(*) from private.draw_publications where event_id=${uuid(event.id)}`,
+    ),
+    '1',
+  )
+  assert.equal(
+    sql(
+      `select count(*)||':'||count(distinct giver_id)||':'||count(distinct recipient_id) from public.assignments where event_id=${uuid(event.id)}`,
+    ),
+    '6:6:6',
+  )
+  assert.equal(
+    sql(
+      `select count(*) from public.assignments a join public.participants p on p.id=a.giver_id or p.id=a.recipient_id where a.event_id=${uuid(event.id)} and (a.giver_id=a.recipient_id or p.status<>'confirmed')`,
+    ),
+    '0',
+  )
+  assert.equal(
+    sql(
+      `select count(*) from public.assignments where event_id=${uuid(event.id)} and least(giver_id,recipient_id)=least(${uuid(ids[0])},${uuid(ids[1])}) and greatest(giver_id,recipient_id)=greatest(${uuid(ids[0])},${uuid(ids[1])})`,
+    ),
+    '0',
+  )
+  pass(
+    'Sorteo real de seis confirmados: concurrencia, idempotencia, unicidad y exclusión de pendientes',
+  )
+  for (const [action, data] of [
+    ['add_participant', { name: 'No permitido' }],
+    ['remove_participant', { participant_id: ids[0] }],
+    ['rename_participant', { participant_id: ids[0], name: 'No permitido' }],
+    ['add_restriction', { first: ids[2], second: ids[3] }],
+  ])
+    assert.equal(
+      (await call(org, action, { event_id: event.id, ...data })).status,
+      400,
+    )
+  const secret = (await ok(participant, 'my_result', { event_id: event.id }))
+    .data
+  assert.ok(secret.recipient?.name)
+  assert.ok(secret.recipient.wishes.length >= 1)
+  assert.equal(
+    (await ok(org, 'my_result', { event_id: event.id })).data.recipient,
+    null,
+  )
+  assert.equal(
+    (
+      await call(participant, 'my_result', {
+        event_id: event.id,
+        participant_id: ids[1],
+      })
+    ).status,
+    400,
+  )
+  assert.equal(
+    (await call(other, 'my_result', { event_id: event.id })).status,
+    403,
+  )
+  const ownRow = (await participant.from('assignments').select('*')).data
+  assert.equal(ownRow.length, 1)
+  const desired = sql(
+    `select name from public.participants where id=${uuid(ownRow[0].recipient_id)}`,
+  )
+  assert.equal(secret.recipient.name, desired)
+  assert.ok(
+    !(await participant.from('wishes').select('participant_id')).data.some(
+      (w) =>
+        ![participantId, ownRow[0].recipient_id].includes(w.participant_id),
+    ),
+  )
+  assert.ok(!(await participant.auth.refreshSession()).error)
+  const resumed = client(),
+    persisted = (await participant.auth.getSession()).data.session
+  assert.ok(
+    !(
+      await resumed.auth.setSession({
+        access_token: persisted.access_token,
+        refresh_token: persisted.refresh_token,
+      })
+    ).error,
+  )
+  assert.deepEqual(
+    (await ok(resumed, 'my_result', { event_id: event.id })).data,
+    secret,
+  )
+  pass(
+    'Resultado propio y deseos privados; recuperación mediante sesión oficial tras publicación',
+  )
+
+  // Evento grande aislado: fixture de confirmaciones; el sorteo se llama por HTTP real.
+  const big = (
+    await ok(other, 'create_event', {
+      name: 'Integración sorteo quince',
+      date,
+      budget: 35,
+    })
+  ).data
+  eventIds.push(big.id)
+  const bigIds = Array.from({ length: 15 }, () => randomUUID())
+  sql(
+    `insert into public.participants(id,event_id,name,status,confirmed_at) values ${bigIds.map((id, i) => `(${uuid(id)},${uuid(big.id)},'Persona local ${i}','confirmed',now())`).join(',')}`,
+  )
+  const bigPreview = (await ok(other, 'draw_preview', { event_id: big.id }))
+    .data
+  const otherClaims = (await other.auth.getClaims()).data.claims
+  const invalid = bigIds.map((id, i) => ({
+    giver_id: id,
+    recipient_id: bigIds[(i + 1) % 15],
+  }))
+  invalid[14].recipient_id = bigIds[14]
+  const failed = await admin.rpc('access_command', {
+    p_actor: otherClaims.sub,
+    p_session: otherClaims.session_id,
+    p_action: 'draw_publish',
+    p_data: {
+      event_id: big.id,
+      revision: bigPreview.revision,
+      request_id: randomUUID(),
+      assignments: invalid,
+    },
+  })
+  assert.ok(failed.error, 'Una fila inválida revierte las anteriores')
+  assert.equal(
+    sql(
+      `select status||':'||(select count(*) from public.assignments where event_id=${uuid(big.id)})||':'||(select count(*) from private.draw_publications where event_id=${uuid(big.id)}) from public.events where id=${uuid(big.id)}`,
+    ),
+    'draft:0:0',
+  )
+  pass(
+    'Fallo de una fila revierte asignaciones, estado y registro de publicación en PostgreSQL real',
+  )
+  // Imposibilidad de Hall: ocho personas solo tienen siete posibles destinatarios.
+  sql(
+    `insert into public.restrictions(event_id,participant_low,participant_high) values ${bigIds
+      .slice(0, 8)
+      .flatMap((a, i) =>
+        bigIds
+          .slice(i + 1, 8)
+          .map(
+            (b) =>
+              `(${uuid(big.id)},least(${uuid(a)},${uuid(b)}),greatest(${uuid(a)},${uuid(b)}))`,
+          ),
+      )
+      .join(',')}`,
+  )
+  const impossible = (await ok(other, 'draw_preview', { event_id: big.id }))
+    .data
+  assert.equal(impossible.possible, false)
+  assert.equal(
+    (
+      await call(other, 'draw_execute', {
+        event_id: big.id,
+        revision: impossible.revision,
+        request_id: randomUUID(),
+        confirmed: true,
+      })
+    ).status,
+    422,
+  )
+  assert.equal(
+    sql(
+      `select count(*) from public.assignments where event_id=${uuid(big.id)}`,
+    ),
+    '0',
+  )
+  pass('Restricciones globalmente imposibles detectadas sin publicar')
+  sql(
+    `delete from public.restrictions where event_id=${uuid(big.id)}; insert into public.restrictions(event_id,participant_low,participant_high) values(${uuid(big.id)},least(${uuid(bigIds[0])},${uuid(bigIds[2])}),greatest(${uuid(bigIds[0])},${uuid(bigIds[2])}))`,
+  )
+  const largeReady = (await ok(other, 'draw_preview', { event_id: big.id }))
+    .data
+  await ok(other, 'draw_execute', {
+    event_id: big.id,
+    revision: largeReady.revision,
+    request_id: randomUUID(),
+    confirmed: true,
+  })
+  assert.equal(
+    sql(
+      `select count(*)||':'||count(distinct giver_id)||':'||count(distinct recipient_id) from public.assignments where event_id=${uuid(big.id)}`,
+    ),
+    '15:15:15',
+  )
+  pass('Sorteo real de quince con restricciones compatibles')
   const before = sql(
     `select md5(string_agg(id::text||giver_id::text||recipient_id::text,',' order by id)) from public.assignments where event_id=${uuid(event.id)}`,
+  )
+  await ok(org, 'draw_execute', {
+    event_id: event.id,
+    revision: ready.revision,
+    request_id: requestId,
+    confirmed: true,
+  })
+  await ok(org, 'draw_execute', {
+    event_id: event.id,
+    revision: ready.revision,
+    request_id: randomUUID(),
+    confirmed: true,
+  })
+  assert.equal(
+    sql(
+      `select md5(string_agg(id::text||giver_id::text||recipient_id::text,',' order by id)) from public.assignments where event_id=${uuid(event.id)}`,
+    ),
+    before,
+  )
+  pass(
+    'Reintentos posteriores con la misma u otra clave no repiten ni alteran el sorteo',
   )
   assert.equal((await org.from('assignments').select('*')).data.length, 0)
   assert.equal(
     (await participant.from('assignments').select('*')).data.length,
     1,
   )
-  await ok(org, 'issue_invitation', {
+  const publishedInvite = await ok(org, 'issue_invitation', {
     event_id: event.id,
     participant_id: participantId,
   })
@@ -513,6 +798,20 @@ try {
   )
   pass(
     'Reemitir tras publicación conserva todas las asignaciones y revoca su lectura anterior',
+  )
+  const previous = participant
+  participant = await anonymous()
+  await ok(participant, 'redeem_invitation', { token: publishedInvite.token })
+  assert.deepEqual(
+    (await ok(participant, 'my_result', { event_id: event.id })).data,
+    secret,
+  )
+  assert.equal(
+    (await call(previous, 'my_result', { event_id: event.id })).status,
+    403,
+  )
+  pass(
+    'Invitación reemitida recupera el mismo resultado publicado sin rehabilitar accesos anteriores',
   )
   await ok(org, 'revoke_invitation', {
     event_id: event.id,

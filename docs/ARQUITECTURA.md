@@ -1,6 +1,6 @@
-# Arquitectura de persistencia y acceso · Fase 3
+# Arquitectura de persistencia, acceso y sorteo · Fase 5
 
-La Fase 2 está aprobada y su verificación pendiente se completó con Docker, Supabase local, migraciones, pgTAP y linter SQL reales antes de comenzar Fase 3. La interfaz ya dispone de un acceso real separado de la demo. No se ha desplegado ni creado infraestructura remota. La Fase 4 no está iniciada.
+Las Fases 1–4 están aprobadas. La Fase 5 prepara producción conservando el sorteo y sus siete migraciones. Todo se verifica en Supabase local; no hay infraestructura remota ni despliegues.
 
 ## Modelo
 
@@ -12,16 +12,17 @@ La Fase 2 está aprobada y su verificación pendiente se completó con Docker, S
 | `private.participant_sessions` | Metadatos de autorización con UUID y referencias a invitación, `auth.users` y `auth.sessions`. Identidad, sesión, evento y participante coherentes; vencimiento y revocación. No almacena access/refresh tokens ni emite sesiones. |
 | `public.restrictions` | Par de UUID ordenados, único por evento; representa ambas direcciones. Impide autorrestricciones y cruces entre eventos mediante FKs compuestas. |
 | `public.wishes` | UUID y participante del mismo evento; slots 1–3 únicos, descripción de hasta 300 caracteres y URL opcional http/https de hasta 2048 caracteres. |
-| `public.assignments` | UUID, donante y receptor únicos por evento, sin autoasignación ni participantes ajenos. Valida confirmaciones y restricciones antes de persistir. No hay generador ni endpoint de sorteo. |
+| `public.assignments` | UUID, donante y receptor únicos por evento, sin autoasignación ni participantes ajenos. Valida confirmaciones y restricciones antes de persistir. Solo publica la operación backend transaccional. |
 | `private.access_limits` | Contadores atómicos por ventanas fijas, con clave de ámbito y fecha. No guarda tokens en claro ni IP. Los registros antiguos se limpian al ejecutar el limitador. |
+| `private.draw_publications` | Un registro por evento (PK/FK UUID), UUID de solicitud y fecha. Se escribe junto a asignaciones y publicación. No contiene el mapa de destinatarios y no tiene lectura cliente. |
 
-Las ocho tablas tienen RLS activa. Los UUID se generan en PostgreSQL con `gen_random_uuid()`. Los índices cubren propiedad, referencias entre eventos, pares, hashes, identidad/sesión y vencimientos. Una identidad Auth solo representa una participación no revocada por evento, evitando ambigüedad al confirmar o editar deseos. Puede participar en varios eventos.
+Las nueve tablas tienen RLS activa. Los UUID de entidades se generan en PostgreSQL con `gen_random_uuid()`; el UUID de solicitud se genera en el cliente y solo identifica reintentos, nunca autoriza. Los índices cubren propiedad, referencias entre eventos, pares, hashes, identidad/sesión y vencimientos. Una identidad Auth solo representa una participación no revocada por evento. Puede participar en varios eventos.
 
-Las restricciones de integridad de publicación permanecen preparadas: 6–15 confirmados y asignaciones completas válidas, comprobadas al terminar la transacción. El padrón, restricciones y asignaciones se congelan después de publicar. Esto no implementa búsqueda de solución, aleatoriedad ni idempotencia del sorteo; pertenecen a Fase 4. Las asignaciones que aparecen en pruebas son fixtures fijas y aisladas.
+La publicación exige 6–15 confirmados y asignaciones completas válidas, comprobadas al terminar la transacción. Los pendientes quedan excluidos y no pueden confirmar después. El padrón, restricciones y asignaciones se congelan después de publicar. Deseos y accesos pueden mantenerse sin modificar resultados. El cálculo real vive exclusivamente en `supabase/functions/_shared/draw.ts`; sus decisiones y límites están en `VERIFICACION-FASE-4.md`.
 
 ## Fronteras de confianza
 
-La UI usa una clave publicable y el SDK oficial. No tiene permisos directos de escritura sobre tablas ni de ejecución de RPC privilegiadas. El esquema `private` no se expone en PostgREST. La consulta de asignaciones continúa protegida por RLS y no se conecta a una revelación real en esta fase.
+La UI usa una clave publicable y el SDK oficial. No tiene permisos directos de escritura sobre tablas ni de ejecución de RPC privilegiadas. El esquema `private` no se expone en PostgREST. `draw_preview` y `draw_execute` pasan por la Edge Function `access` protegida; `my_result` deriva al donante desde su sesión y devuelve solo nombre y deseos de su destinatario. RLS conserva la misma protección en consultas directas.
 
 La Edge Function `access` valida cada solicitud: origen, método, JWT con `getClaims`, usuario actual con `getUser`, tamaño y contrato exacto de entradas. El `sub` y `session_id` provienen del JWT verificado, nunca del cuerpo. Se exige rol `authenticated`, que también corresponde a los usuarios anónimos de Auth; eso por sí solo no otorga permisos de organizador.
 
@@ -38,7 +39,7 @@ El servidor llama `public.access_command` con rol privilegiado. La función comp
 | Eventos | Sin lectura | Sus eventos | Solo sus eventos autorizados |
 | Participantes | Sin lectura | Padrón de su evento | Solo su propia ficha |
 | Restricciones | Sin lectura | Las de su evento | Sin lectura |
-| Deseos | Sin lectura | Sin lectura global | Propios; RLS prepara lectura del destinatario después de publicación |
+| Deseos | Sin lectura | Sin lectura global | Propios y del destinatario después de publicación |
 | Asignaciones | Sin lectura | Sin lectura global | RLS permite solo la propia después de publicación |
 | Invitaciones, autorizaciones y límites | Sin acceso directo | Sin acceso directo | Sin acceso directo |
 | Escrituras directas / RPC privilegiada | Denegadas | Denegadas | Denegadas |
@@ -88,9 +89,15 @@ El cliente solo referencia URL y clave publicable. Vite valida el entorno antes 
 
 ## Verificación y despliegue pendiente
 
-Docker y la pila Supabase local funcionan. Las migraciones, pgTAP, linter SQL, Auth/correo/Edge Functions/PostgREST reales y revisión de navegador se ejecutaron. Los resultados exactos se registran en `VERIFICACION-FASE-3.md`; PGlite se conserva como prueba rápida, no como sustituto de la integración real.
+Docker y la pila Supabase local funcionan. Las migraciones, pgTAP, linter SQL, Auth/correo/Edge Functions/PostgREST reales y revisión de navegador se ejecutaron. Los resultados de acceso están en `VERIFICACION-FASE-3.md` y los del sorteo en `VERIFICACION-FASE-4.md`; PGlite se conserva como prueba rápida, no como sustituto de la integración real.
 
-No hay proyecto remoto enlazado ni despliegue. Antes de exposición pública, con autorización: proyecto/región, SMTP real y remitente, dominio, redirecciones exactas, `APP_ORIGINS`, secretos de Edge Functions y protección anti-bots de Auth con su integración de UI. No se afirma tener CAPTCHA productivo ni pruebas de carga distribuidas. `vercel.json` solo prepara rutas y cabeceras; no publica nada.
+No hay proyecto remoto enlazado ni despliegue. La UI Turnstile ya está preparada: el SDK envía `captchaToken` a Auth para correo/altas anónimas y se renueva tras cada intento. Auth debe validar el token con el secreto configurado en el Dashboard; no se confía en el estado del widget. Demo/local sin clave no cargan scripts de Cloudflare. No se afirma haber verificado CAPTCHA productivo ni SMTP externo.
+
+Vercel Production exige URL remota HTTPS estándar, clave publicable, modo live y site key Turnstile. La CSP admite scripts propios/Turnstile, conexiones Supabase/Turnstile y estilos inline para Motion, sin marcos externos salvo el widget. Los previews no reciben variables productivas; Git deployments permanecen desactivados.
+
+El backend exige orígenes canónicos exactos y HTTPS en remoto, sin fallback local; una configuración vacía o inválida falla cerrada. `ACCESS_DISABLED=true` pausa todas las operaciones de Edge con 503, sin borrar datos ni cambiar RLS. Se conservan autenticación, permisos, límites y semántica del sorteo.
+
+La configuración y pasos que requieren intervención se documentan en `PRODUCCION.md`, `CHECKLIST-PUBLICACION.md` y `RECUPERACION.md`. El manifiesto `deploy/migrations.sha256.json` detecta cambios respecto del SQL revisado; no reemplaza revisar migraciones ni respalda datos.
 
 ## Referencias oficiales
 

@@ -9,6 +9,11 @@ export type Participant = {
   color: string
 }
 export type LiveControls = {
+  published: boolean
+  prepareDraw: () => Promise<import('../services/supabase/access').DrawPreview>
+  getResult: () => Promise<
+    import('../services/supabase/access').Recipient | null
+  >
   role: 'organizer' | 'participant'
   ownParticipantId: string | null
   total: number

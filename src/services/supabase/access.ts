@@ -1,6 +1,17 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database, EventRow } from './database.types'
 export type BrowserClient = SupabaseClient<Database>
+export type DrawPreview = {
+  published: boolean
+  possible?: boolean
+  confirmed?: number
+  active_restrictions?: number
+  revision?: string
+}
+export type Recipient = {
+  name: string
+  wishes: { description: string; url: string | null }[]
+}
 export class AccessError extends Error {
   constructor(
     message: string,

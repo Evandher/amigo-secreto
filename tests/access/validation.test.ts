@@ -7,6 +7,56 @@ import {
 import { captureArrival } from '../../src/services/supabase/arrival'
 const id = '10000000-0000-4000-8000-000000000001'
 describe('contrato de acceso del servidor', () => {
+  it('el sorteo exige confirmación, revisión y UUID de reintento válidos', () => {
+    const data = {
+      event_id: id,
+      revision: 'a'.repeat(32),
+      request_id: id,
+      confirmed: true,
+    }
+    expect(validateCommand({ action: 'draw_execute', data }).action).toBe(
+      'draw_execute',
+    )
+    for (const patch of [
+      { confirmed: false },
+      { revision: 'inválida' },
+      { request_id: 'sin-uuid' },
+    ])
+      expect(() =>
+        validateCommand({
+          action: 'draw_execute',
+          data: { ...data, ...patch },
+        }),
+      ).toThrow()
+  })
+  it('no permite elegir asignaciones ni invocar acciones internas del sorteo', () => {
+    expect(() =>
+      validateCommand({
+        action: 'draw_execute',
+        data: {
+          event_id: id,
+          revision: 'a'.repeat(32),
+          request_id: id,
+          confirmed: true,
+          assignments: [],
+        },
+      }),
+    ).toThrow()
+    expect(() =>
+      validateCommand({ action: 'draw_publish', data: { event_id: id } }),
+    ).toThrow()
+    expect(() =>
+      validateCommand({ action: 'draw_snapshot', data: { event_id: id } }),
+    ).toThrow()
+  })
+  it('el resultado se consulta sin aceptar identidades ajenas', () => {
+    expect(() =>
+      validateCommand({
+        action: 'my_result',
+        data: { event_id: id, participant_id: id },
+      }),
+    ).toThrow()
+  })
   it('admite descripciones de deseos con varios renglones', () => {
     expect(
       validateCommand({

@@ -7,7 +7,7 @@ select plan(18);
 \ir fixtures.inc
 
 select is((select count(*)::int from pg_class c join pg_namespace n on n.oid=c.relnamespace
-  where n.nspname in ('public','private') and c.relkind='r' and c.relrowsecurity),8,'RLS activa en todas las tablas');
+  where n.nspname in ('public','private') and c.relkind='r' and c.relrowsecurity),9,'RLS activa en todas las tablas');
 select throws_ok($$insert into public.wishes(event_id,participant_id,slot,description) values
  ('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000007',1,'Cruce')$$,
  '23503',null,'No se cruzan participantes y eventos');

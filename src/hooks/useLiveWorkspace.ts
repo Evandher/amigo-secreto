@@ -4,6 +4,8 @@ import { accessRequest } from '../services/supabase/access'
 import type {
   BrowserClient,
   WorkspaceSnapshot,
+  DrawPreview,
+  Recipient,
 } from '../services/supabase/access'
 export function useLiveWorkspace(client: BrowserClient, eventId: string) {
   const state = useWorkspaceState({
@@ -95,7 +97,11 @@ export function useLiveWorkspace(client: BrowserClient, eventId: string) {
         })
       }
       await refresh()
-      setNotice('Cambios guardados.')
+      setNotice(
+        action === 'draw_execute'
+          ? 'Sorteo publicado. Cada participante puede abrir su regalo privado.'
+          : 'Cambios guardados.',
+      )
       return true
     } catch (e) {
       setNotice(
@@ -116,5 +122,19 @@ export function useLiveWorkspace(client: BrowserClient, eventId: string) {
     setInvitation,
     refresh,
     run,
+    prepareDraw: async () =>
+      (
+        await accessRequest<DrawPreview>(client, 'draw_preview', {
+          event_id: eventId,
+        })
+      ).data,
+    getResult: async () =>
+      (
+        await accessRequest<{ recipient: Recipient | null }>(
+          client,
+          'my_result',
+          { event_id: eventId },
+        )
+      ).data.recipient,
   }
 }

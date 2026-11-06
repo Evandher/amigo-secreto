@@ -1,5 +1,6 @@
 import { ParticipantAvatar } from '../components/ParticipantAvatar'
 import { PageHeading } from '../components/PageHeading'
+import { DrawPanel } from '../components/DrawPanel'
 import { useEventWorkspace } from '../hooks/EventWorkspaceContext'
 import {
   ArrowRight,
@@ -23,7 +24,11 @@ export function OverviewPage() {
         description="Así va nuestro intercambio de este año."
       >
         {(!live || live.role === 'organizer') && (
-          <button className="text-button" onClick={() => setModal('event')}>
+          <button
+            className="text-button"
+            disabled={live?.published}
+            onClick={() => setModal('event')}
+          >
             <Settings2 size={16} /> Editar evento
           </button>
         )}
@@ -36,7 +41,9 @@ export function OverviewPage() {
                 <Users size={19} />
               </span>
               <h3>La familia se está reuniendo</h3>
-              <span className="badge">En preparación</span>
+              <span className="badge">
+                {live?.published ? 'Sorteado' : 'En preparación'}
+              </span>
             </div>
             <p>Cuantos más seamos, más magia compartimos.</p>
             <div className="avatar-stack">
@@ -81,23 +88,29 @@ export function OverviewPage() {
               <span className="overline">EL MOMENTO MÁS ESPERADO</span>
               <h3>¿A quién le sacarás una sonrisa?</h3>
               <p>
-                Cuando todos confirmen, podremos hacer el sorteo.
+                {live?.published
+                  ? 'El sorteo ya está publicado.'
+                  : 'Con 6 a 15 confirmados, podremos hacer el sorteo.'}
                 <br />
                 El secreto de cada uno estará a salvo.
               </p>
-              <button
-                className="primary"
-                disabled={!!live}
-                title={live ? 'El sorteo aún no está disponible' : undefined}
-                onClick={() =>
-                  flash(
-                    'El sorteo seguro se implementará en una fase posterior. Esta demo no genera asignaciones.',
-                  )
-                }
-              >
-                <Sparkles size={16} /> Preparar el sorteo{' '}
-                <ArrowRight size={16} />
-              </button>
+              {live ? (
+                <DrawPanel />
+              ) : (
+                <button
+                  className="primary"
+                  disabled={!!live}
+                  title={live ? 'El sorteo aún no está disponible' : undefined}
+                  onClick={() =>
+                    flash(
+                      'Esta demo no genera asignaciones. Entra al acceso privado para realizar un sorteo real.',
+                    )
+                  }
+                >
+                  <Sparkles size={16} /> Preparar el sorteo{' '}
+                  <ArrowRight size={16} />
+                </button>
+              )}
               <small>
                 <LockKeyhole size={12} />{' '}
                 {live
@@ -143,7 +156,7 @@ export function OverviewPage() {
             </p>
             <button
               className="text-button"
-              disabled={!!live && live.role !== 'organizer'}
+              disabled={!!live && (live.role !== 'organizer' || live.published)}
               onClick={() => setModal('rules')}
             >
               Configurar restricciones <ArrowRight size={16} />

@@ -49,7 +49,10 @@ export function RestrictionsDialog() {
             ))}
           </select>
         </label>
-        <button className="primary" disabled={live?.busy || people.length < 2}>
+        <button
+          className="primary"
+          disabled={live?.busy || live?.published || people.length < 2}
+        >
           <Plus size={16} />{' '}
           {live ? 'Agregar restricción' : 'Agregar restricción demo'}
         </button>
@@ -62,7 +65,7 @@ export function RestrictionsDialog() {
               <button
                 className="icon-button"
                 aria-label={`Eliminar ${r}`}
-                disabled={live?.busy}
+                disabled={live?.busy || live?.published}
                 onClick={() =>
                   live
                     ? void live.run('remove_restriction', {
@@ -82,7 +85,9 @@ export function RestrictionsDialog() {
         )}
       </div>
       <small>
-        La viabilidad se validará en el backend en una fase posterior.
+        {live
+          ? 'La viabilidad se comprueba en el servidor al preparar y publicar el sorteo.'
+          : 'Las restricciones demo son ilustrativas.'}
       </small>
     </Modal>
   )

@@ -85,7 +85,7 @@ describe('integridad PostgreSQL: migraciones reales', () => {
         `select relrowsecurity from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname in ('public','private') and c.relkind='r'`,
       )
     ).rows
-    expect(rows).toHaveLength(8)
+    expect(rows).toHaveLength(9)
     expect(rows.every((r) => r.relrowsecurity)).toBe(true)
   })
   it('impide participantes de otro evento en asignaciones', async () => {

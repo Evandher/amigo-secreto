@@ -1,4 +1,6 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.119.0'
+import { solveDraw } from '../_shared/draw.ts'
+import { readAllowedOrigins } from '../_shared/origins.ts'
 import {
   createInvitationToken,
   hashToken,
@@ -10,12 +12,15 @@ import {
 const url = Deno.env.get('SUPABASE_URL')!
 const publicKey = Deno.env.get('SUPABASE_ANON_KEY')!
 const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
-const origins = (
-  Deno.env.get('APP_ORIGINS') ??
-  'http://localhost:5173,http://localhost:5174,http://127.0.0.1:5173,http://127.0.0.1:5174'
-)
-  .split(',')
-  .map((v) => v.trim())
+let origins: string[] = []
+try {
+  origins = readAllowedOrigins(
+    Deno.env.get('APP_ORIGINS'),
+    new URL(url).protocol === 'http:',
+  )
+} catch {
+  /* Configuración inválida: denegar todas las operaciones sin registrar valores. */
+}
 const admin = createClient(url, serviceKey, {
   auth: { persistSession: false, autoRefreshToken: false },
 })
@@ -35,6 +40,17 @@ Deno.serve(async (req) => {
     headers['Access-Control-Allow-Origin'] = origin
   const response = (status: number, message: unknown) =>
     new Response(JSON.stringify(message), { status, headers })
+  if (Deno.env.get('ACCESS_DISABLED') === 'true') {
+    headers['Retry-After'] = '300'
+    return response(503, {
+      error:
+        'Estamos haciendo una pausa de mantenimiento. Tus datos siguen guardados. Vuelve a intentar más tarde.',
+    })
+  }
+  if (!origins.length)
+    return response(503, {
+      error: 'El acceso privado no está configurado. Contacta al organizador.',
+    })
   if (origin && !origins.includes(origin))
     return response(403, { error: 'Origen no permitido.' })
   if (req.method === 'OPTIONS')
@@ -132,6 +148,52 @@ Deno.serve(async (req) => {
       token = createInvitationToken()
       command.data.token_hash = await hashToken(token)
     }
+    if (['draw_preview', 'draw_execute'].includes(command.action)) {
+      const snapshot = await admin.rpc('access_command', {
+        p_actor: user.id,
+        p_session: claims.session_id,
+        p_action: 'draw_snapshot',
+        p_data: { event_id: command.data.event_id },
+      })
+      if (snapshot.error)
+        return response(snapshot.error.code === '42501' ? 403 : 400, {
+          error: 'No puedes preparar este sorteo.',
+        })
+      const graph = snapshot.data
+      if (graph.published) return response(200, { data: graph })
+      if (
+        command.action === 'draw_execute' &&
+        command.data.revision !== graph.revision
+      )
+        return response(409, {
+          error:
+            'Los participantes o las restricciones cambiaron. Revisa el sorteo de nuevo.',
+        })
+      const assignments = solveDraw(graph)
+      if (command.action === 'draw_preview')
+        return response(200, {
+          data: {
+            possible: assignments !== null,
+            confirmed: graph.participants.length,
+            active_restrictions: graph.restrictions.length,
+            revision: graph.revision,
+            published: false,
+          },
+        })
+      if (!assignments)
+        return response(422, {
+          error:
+            'No existe un sorteo válido. Revisa los confirmados y las restricciones.',
+        })
+      // Nunca devolver ni registrar el mapa calculado al organizador.
+      command.action = 'draw_publish'
+      command.data = {
+        event_id: command.data.event_id,
+        revision: graph.revision,
+        request_id: command.data.request_id,
+        assignments,
+      }
+    }
     const result = await admin.rpc('access_command', {
       p_actor: user.id,
       p_session: claims.session_id,
@@ -150,6 +212,11 @@ Deno.serve(async (req) => {
         error:
           'El organizador renovó tu invitación. Necesitas iniciar una sesión nueva para utilizarla.',
         code: 'session_renewal_required',
+      })
+    if (result.data?.error === 'draw_changed')
+      return response(409, {
+        error:
+          'El evento cambió durante la preparación. Revisa el sorteo de nuevo.',
       })
     if (result.data?.error === 'invite_invalid')
       return response(400, {

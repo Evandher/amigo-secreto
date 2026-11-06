@@ -19,7 +19,7 @@ export function ParticipantsPage() {
           <button
             className="primary"
             onClick={() => setModal('invite')}
-            disabled={people.length >= 15 || live?.busy}
+            disabled={people.length >= 15 || live?.busy || live?.published}
           >
             <Plus size={17} /> Invitar
           </button>
@@ -54,7 +54,7 @@ export function ParticipantsPage() {
             {!p.confirmed && (!live || p.id === live.ownParticipantId) && (
               <button
                 className="text-button"
-                disabled={live?.busy}
+                disabled={live?.busy || live?.published}
                 onClick={() =>
                   live
                     ? void live.run('confirm_participation')
@@ -90,7 +90,7 @@ export function ParticipantsPage() {
                 </button>
                 <button
                   className="text-button"
-                  disabled={live.busy}
+                  disabled={live.busy || live.published}
                   onClick={() => setEditing({ id: p.id, name: p.name })}
                 >
                   Administrar

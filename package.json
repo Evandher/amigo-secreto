@@ -3,6 +3,9 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "tsc -b && vite build",
@@ -20,7 +23,11 @@
     "local:config": "node scripts/local-config.mjs",
     "functions:serve": "supabase functions serve access",
     "typecheck:edge": "deno check supabase/functions/access/index.ts",
-    "test:integration": "node scripts/integration.mjs"
+    "test:integration": "node scripts/integration.mjs",
+    "check:release": "node scripts/verify-release.mjs",
+    "check:production": "node scripts/check-production.mjs",
+    "preview": "vite preview --host 127.0.0.1",
+    "preview:production": "node scripts/preview-production.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.0",
