@@ -126,6 +126,8 @@ npm run check:release
 npx supabase db push --remote=$productionRef --dry-run --skip-vault
 ```
 
+Si `link` termina pero la lectura posterior falla por IPv6, no añadir `--skip-pooler`: fuerza conexión directa. Revisar el procedimiento [dry-run mediante Session pooler IPv4](DRY-RUN-IPV4.md), que usa la URL sin password admitida por CLI 3 y credenciales solo en el proceso. Obtener el hostname real desde Connect → Session pooler y autorizar el nuevo intento antes de conectar.
+
 **Pausa de revisión manual:** referencia/región correctas, proyecto inicialmente vacío y siete migraciones esperadas en orden. Si existe esquema de otra app, historial discrepante o datos reales, detenerse: no usar `--include-all`, reparar historial, resetear o borrar para forzar el proceso. Antes de cualquier actualización posterior, hacer backup y revisar el SQL nuevo.
 
 Tras aprobar exactamente ese dry-run:
