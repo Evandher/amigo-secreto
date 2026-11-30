@@ -44,3 +44,11 @@ export function invitationMessage(
     text: `Hola, ${name}.\n\nTe invitan a participar en Amigo Secreto by Evandev.\nAbre tu enlace privado y confirma tu participación:\n${link.toString()}\n\nEl enlace es personal, vence en 7 días y se utiliza una sola vez. No lo reenvíes. Si recibiste una nueva invitación, los enlaces anteriores quedan revocados.`,
   }
 }
+
+export function accountSetupMessage(name: string, appOrigin: string) {
+  const link = new URL('/?modo=real', appOrigin)
+  return {
+    subject: 'Configura tu cuenta de Amigo Secreto',
+    text: `Hola, ${name}.\n\nTu organizador ha vinculado este correo a tu ficha de Amigo Secreto by Evandev.\nEntra en ${link.toString()} y crea una cuenta con ESTE correo y una contraseña. Confirma tu correo para que aparezca tu intercambio activo. Si ya tienes cuenta, simplemente inicia sesión.\n\nTu confirmación, deseos y resultado del sorteo se conservan. Esta autorización para configurar tu acceso vence en 7 días. Si olvidaste tu contraseña, usa la opción de recuperación.`,
+  }
+}

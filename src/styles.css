@@ -1005,6 +1005,20 @@ dialog small {
 .account-links .text-button {
   min-height: 44px;
 }
+.account-confirmation {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: #52634f;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.account-confirmation input {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+}
 .restriction-list {
   margin: 20px 0;
 }

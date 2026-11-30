@@ -6,6 +6,10 @@ import { useState } from 'react'
 import { Modal } from '../components/UI'
 export function ParticipantsPage() {
   const { people, setPeople, setModal, count, live } = useEventWorkspace()
+  const [settingAccount, setSettingAccount] = useState<{
+    id: string
+    name: string
+  } | null>(null)
   const [inviting, setInviting] = useState<{ id: string; name: string } | null>(
     null,
   )
@@ -76,6 +80,13 @@ export function ParticipantsPage() {
                 <button
                   className="text-button"
                   disabled={live.busy}
+                  onClick={() => setSettingAccount({ id: p.id, name: p.name })}
+                >
+                  Configurar cuenta por correo
+                </button>
+                <button
+                  className="text-button"
+                  disabled={live.busy}
                   onClick={() => setInviting({ id: p.id, name: p.name })}
                 >
                   Reemitir enlace
@@ -106,6 +117,53 @@ export function ParticipantsPage() {
           ? 'Cada persona confirma desde su acceso privado. Reemitir un enlace revoca los enlaces y accesos anteriores de esa persona, conservando su participación.'
           : 'En la versión conectada, cada persona confirmará desde su sesión privada. Aquí puedes simular ese estado.'}
       </p>
+      {settingAccount && live && (
+        <Modal title="Preparar su cuenta" close={() => setSettingAccount(null)}>
+          <p className="invitation-note">
+            Envía a {settingAccount.name} un correo para crear su contraseña o
+            entrar con su cuenta. Su intercambio aparecerá automáticamente al
+            verificar ese correo.
+          </p>
+          <p className="invitation-note">
+            Conservará su confirmación, deseos y resultado actual. Su acceso
+            anterior funcionará hasta que configure la cuenta. Verifica que el
+            correo pertenezca a esta persona.
+          </p>
+          <form
+            onSubmit={async (event) => {
+              event.preventDefault()
+              const form = new FormData(event.currentTarget)
+              if (
+                await live.run('send_account_setup', {
+                  participant_id: settingAccount.id,
+                  email: String(form.get('email')).trim(),
+                  confirmed: form.get('confirmed') === 'on',
+                })
+              )
+                setSettingAccount(null)
+            }}
+          >
+            <label>
+              Correo de {settingAccount.name}
+              <input
+                name="email"
+                type="email"
+                required
+                maxLength={254}
+                autoComplete="email"
+              />
+            </label>
+            <label className="account-confirmation">
+              <input name="confirmed" type="checkbox" required /> Confirmo que
+              este correo corresponde a {settingAccount.name} y autorizo
+              vincular su cuenta a esta participación.
+            </label>
+            <button className="primary" disabled={live.busy}>
+              Enviar correo de configuración
+            </button>
+          </form>
+        </Modal>
+      )}
       {inviting && live && (
         <Modal title="Renovar invitación" close={() => setInviting(null)}>
           <p className="invitation-note">

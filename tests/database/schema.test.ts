@@ -89,7 +89,7 @@ describe('integridad PostgreSQL: migraciones reales', () => {
         `select relrowsecurity from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname in ('public','private') and c.relkind='r'`,
       )
     ).rows
-    expect(rows).toHaveLength(10)
+    expect(rows).toHaveLength(11)
     expect(rows.every((r) => r.relrowsecurity)).toBe(true)
   })
   it('impide participantes de otro evento en asignaciones', async () => {
@@ -536,5 +536,142 @@ describe('cuentas verificadas y regreso desde otro dispositivo', () => {
     )
     expect(r.rows[0].result.recipient.name).toBe('Persona demo 2')
     expect(await count('public.assignments')).toBe(6)
+  })
+})
+
+describe('configuracion por correo de participantes existentes', () => {
+  async function prepare(email = 'familia@example.test') {
+    await publish()
+    await db.exec(
+      `insert into auth.sessions(id,user_id) values('90000000-0000-4000-8000-000000000001','${user(1)}')`,
+    )
+    await db.exec(
+      `insert into auth.users(id,email,is_anonymous,email_confirmed_at) values('${user(5)}','${email}',false,null)`,
+    )
+    await db.exec(
+      `insert into auth.sessions(id,user_id) values('90000000-0000-4000-8000-000000000005','${user(5)}')`,
+    )
+  }
+  async function send(email = 'familia@example.test', participant = person(1)) {
+    return db.query(
+      `select public.access_command('${user(1)}','90000000-0000-4000-8000-000000000001','send_account_setup',$1::jsonb)`,
+      [
+        JSON.stringify({
+          event_id: eventA,
+          participant_id: participant,
+          email,
+          confirmed: true,
+        }),
+      ],
+    )
+  }
+  async function login() {
+    return db.query<{ result: unknown[] }>(
+      `select public.access_command('${user(5)}','90000000-0000-4000-8000-000000000005','list_events','{}') result`,
+    )
+  }
+  it('conserva el acceso anterior hasta verificar y despues muestra el sorteo existente', async () => {
+    await prepare()
+    await send()
+    await db.exec(
+      `select public.access_command('${user(3)}','90000000-0000-4000-8000-000000000003','workspace','{"event_id":"${eventA}"}')`,
+    )
+    expect((await login()).rows[0].result).toEqual([])
+    await db.exec(
+      `update auth.users set email_confirmed_at=now() where id='${user(5)}'`,
+    )
+    expect((await login()).rows[0].result).toHaveLength(1)
+    const result = await db.query<{ result: { recipient: { name: string } } }>(
+      `select public.access_command('${user(5)}','90000000-0000-4000-8000-000000000005','my_result','{"event_id":"${eventA}"}') result`,
+    )
+    expect(result.rows[0].result.recipient.name).toBe('Persona demo 2')
+    expect(await count('public.assignments')).toBe(6)
+    expect(await count('public.wishes')).toBe(4)
+    expect(
+      (
+        await db.query<{ status: string }>(
+          `select status from public.participants where id='${person(1)}'`,
+        )
+      ).rows[0].status,
+    ).toBe('confirmed')
+    await fails(
+      `select public.access_command('${user(3)}','90000000-0000-4000-8000-000000000003','workspace','{"event_id":"${eventA}"}')`,
+      '42501',
+    )
+    await asUser(5, 5, false)
+    expect(await count('public.assignments')).toBe(1)
+    expect(await count('public.wishes')).toBe(2)
+  })
+  it('el correo no coincidente nunca adopta la ficha', async () => {
+    await prepare('otra@example.test')
+    await send()
+    await db.exec(
+      `update auth.users set email_confirmed_at=now() where id='${user(5)}'`,
+    )
+    expect((await login()).rows[0].result).toEqual([])
+  })
+  it('los envios repetidos y el login repetido son idempotentes', async () => {
+    await prepare()
+    await send()
+    await send()
+    expect(await count('private.account_enrollments')).toBe(1)
+    await db.exec(
+      `update auth.users set email_confirmed_at=now() where id='${user(5)}'`,
+    )
+    await login()
+    await login()
+    expect(await count('private.participant_accounts')).toBe(1)
+    expect(await count('public.assignments')).toBe(6)
+    expect(
+      (
+        await db.query<{ n: number }>(
+          `select count(*)::int n from private.invitations where consumed_by='${user(5)}'`,
+        )
+      ).rows[0].n,
+    ).toBe(1)
+  })
+  it('solo el organizador verificado del evento puede autorizarlo', async () => {
+    await prepare()
+    await db.exec(
+      `insert into auth.sessions(id,user_id) values('90000000-0000-4000-8000-000000000002','${user(2)}')`,
+    )
+    await fails(
+      `select public.access_command('${user(2)}','90000000-0000-4000-8000-000000000002','send_account_setup','{"event_id":"${eventA}","participant_id":"${person(1)}","email":"familia@example.test","confirmed":true}')`,
+      '42501',
+    )
+    expect(await count('private.account_enrollments')).toBe(0)
+  })
+  it('un envio revocado o vencido no se convierte en acceso', async () => {
+    await prepare()
+    await send()
+    await db.exec(
+      `update private.account_enrollments set created_at=now()-interval '8 days',expires_at=now()-interval '1 day'; update auth.users set email_confirmed_at=now() where id='${user(5)}'`,
+    )
+    expect((await login()).rows[0].result).toEqual([])
+    await send()
+    await db.exec(
+      `select private.revoke_participant_access('${eventA}','${person(1)}')`,
+    )
+    expect((await login()).rows[0].result).toEqual([])
+  })
+  it('no permite asignar un mismo correo a dos personas del evento', async () => {
+    await prepare()
+    await send()
+    await db.exec('savepoint duplicate_email')
+    await expect(send('familia@example.test', person(2))).rejects.toMatchObject(
+      { code: '23505' },
+    )
+    await db.exec('rollback to duplicate_email; release duplicate_email')
+    expect(await count('private.account_enrollments')).toBe(1)
+  })
+  it('authenticated no puede leer las direcciones ni ejecutar la adopcion directamente', async () => {
+    await prepare()
+    await send()
+    await asUser(3)
+    await fails('select * from private.account_enrollments', '42501')
+    await fails(
+      `select private.claim_account_enrollments('${user(3)}')`,
+      '42501',
+    )
   })
 })

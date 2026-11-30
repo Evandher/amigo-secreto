@@ -123,7 +123,7 @@ Deno.serve(async (req) => {
     }
     const command = validateCommand(body)
     const email = command.data.email as string | undefined
-    delete command.data.email
+    if (command.action !== 'send_account_setup') delete command.data.email
     let mailConfig: ReturnType<typeof readInvitationMailConfig> | undefined
     if (email) {
       try {
@@ -146,7 +146,10 @@ Deno.serve(async (req) => {
     }
     const limit = await admin.rpc('access_rate_limit', {
       p_actor: user.id,
-      p_action: command.action,
+      p_action:
+        command.action === 'send_account_setup'
+          ? 'issue_invitation'
+          : command.action,
       p_token_hash: tokenHash,
     })
     if (limit.error)
@@ -218,6 +221,13 @@ Deno.serve(async (req) => {
       p_action: command.action,
       p_data: command.data,
     })
+    if (
+      result.error?.code === '23505' &&
+      command.action === 'send_account_setup'
+    )
+      return response(400, {
+        error: 'Ese correo ya corresponde a otra persona de este intercambio.',
+      })
     if (result.error)
       return response(result.error.code === '42501' ? 403 : 400, {
         error:
@@ -241,7 +251,7 @@ Deno.serve(async (req) => {
         error: 'La invitación no está disponible. Solicita un enlace nuevo.',
       })
     const emailStatus =
-      email && mailConfig && token
+      email && mailConfig && (token || command.action === 'send_account_setup')
         ? {
             email: {
               accepted: await sendInvitationEmail(

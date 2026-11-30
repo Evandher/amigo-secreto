@@ -100,9 +100,13 @@ export function useLiveWorkspace(client: BrowserClient, eventId: string) {
       }
       await refresh()
       setNotice(
-        action === 'draw_execute'
-          ? 'Sorteo publicado. Cada participante puede abrir su regalo privado.'
-          : 'Cambios guardados.',
+        result.email && !result.token
+          ? result.email.accepted
+            ? 'Correo de configuración enviado al servicio de correo.'
+            : 'La vinculación está preparada, pero no pudimos confirmar el envío. Revisa el correo y vuelve a intentar.'
+          : action === 'draw_execute'
+            ? 'Sorteo publicado. Cada participante puede abrir su regalo privado.'
+            : 'Cambios guardados.',
       )
       return true
     } catch (e) {

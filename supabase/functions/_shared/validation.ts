@@ -2,6 +2,7 @@ export class InputError extends Error {}
 export type Command = { action: string; data: Record<string, unknown> }
 const fields: Record<string, string[]> = {
   list_events: [],
+  send_account_setup: ['event_id', 'participant_id', 'email', 'confirmed'],
   create_event: ['name', 'date', 'budget'],
   edit_event: ['event_id', 'name', 'date', 'budget'],
   workspace: ['event_id'],
@@ -69,6 +70,10 @@ export function validateCommand(input: unknown): Command {
     fields[body.action].some((k) => !Object.hasOwn(values, k))
   )
     throw new InputError('Solicitud inválida.')
+  if (body.action === 'send_account_setup' && values.confirmed !== true)
+    throw new InputError(
+      'Confirma el correo de esta persona antes de continuar.',
+    )
   if ('email' in values) values.email = validateEmail(values.email)
   for (const key of [
     'event_id',

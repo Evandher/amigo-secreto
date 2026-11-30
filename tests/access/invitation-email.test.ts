@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { validateCommand } from '../../supabase/functions/_shared/validation'
 import {
   invitationMessage,
+  accountSetupMessage,
   readInvitationMailConfig,
 } from '../../supabase/functions/_shared/invitation-email'
 
@@ -96,5 +97,37 @@ describe('invitaciones por correo', () => {
     expect(message.text).toContain('7 días')
     expect(message.text).toContain('una sola vez')
     expect(() => invitationMessage('María', origin, 'invalid')).toThrow()
+  })
+})
+
+describe('configuracion por correo', () => {
+  it('exige correo y confirmacion del organizador sin aceptar identidad de la cuenta', () => {
+    const data = {
+      event_id: eventId,
+      participant_id: eventId,
+      email: 'familiar@example.test',
+      confirmed: true,
+    }
+    expect(
+      validateCommand({ action: 'send_account_setup', data }).data,
+    ).toEqual(data)
+    expect(() =>
+      validateCommand({
+        action: 'send_account_setup',
+        data: { ...data, confirmed: false },
+      }),
+    ).toThrow()
+    expect(() =>
+      validateCommand({
+        action: 'send_account_setup',
+        data: { ...data, auth_user_id: eventId },
+      }),
+    ).toThrow()
+  })
+  it('envia el acceso a la app para que aparezca el intercambio despues de verificar', () => {
+    const message = accountSetupMessage('Familia', origin)
+    expect(message.text).toContain(`${origin}/?modo=real`)
+    expect(message.text).toContain('7 d')
+    expect(message.text).not.toContain('/invitacion#')
   })
 })

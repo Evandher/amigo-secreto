@@ -53,7 +53,7 @@ Los enlaces de invitación se usan una vez y vencen a los 7 días. Las autorizac
 
 Reemitir un enlace revoca las invitaciones y autorizaciones anteriores de esa persona, conservando su ficha, deseos, confirmación y asignaciones. La cuenta vinculada recupera sus intercambios al entrar desde otra sesión Auth vigente. La sesión se conserva mediante el SDK oficial.
 
-Los participantes anónimos anteriores pueden usar «Guardar mi acceso con correo y contraseña» desde Mis intercambios, confirmar su correo y crear una contraseña manteniendo su UUID Auth. Si ya perdieron aquella sesión o su correo pertenece a otra cuenta, necesitan una invitación nueva una última vez para vincular esa cuenta de forma segura. El acceso legado permanece compatible durante la transición. Una sesión revocada que necesite renovación debe cerrarse antes de aceptar la nueva invitación.
+Los participantes anónimos anteriores pueden usar «Guardar mi acceso con correo y contraseña» desde Mis intercambios, confirmar su correo y crear una contraseña manteniendo su UUID Auth. Para simplificar la transición de quienes ya participan en un evento, el organizador puede usar «Configurar cuenta por correo» en cada ficha. Al verificar el correo autorizado y entrar, la persona verá automáticamente su intercambio y resultado. Su acceso anterior se conserva hasta completar la vinculación. El acceso legado permanece compatible durante la transición. Una sesión revocada que necesite renovación debe cerrarse antes de aceptar una nueva invitación.
 
 La pantalla consulta una instantánea del evento; para ver confirmaciones hechas desde otro dispositivo, reabrir o recargar el evento. No se habilitó Realtime innecesariamente.
 
