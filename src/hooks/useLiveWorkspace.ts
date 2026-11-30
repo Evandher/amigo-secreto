@@ -25,6 +25,7 @@ export function useLiveWorkspace(client: BrowserClient, eventId: string) {
   const [invitation, setInvitation] = useState<{
     name: string
     url: string
+    emailStatus?: { accepted: boolean }
   } | null>(null)
   const refresh = useCallback(async () => {
     const { data } = await accessRequest<WorkspaceSnapshot>(
@@ -94,6 +95,7 @@ export function useLiveWorkspace(client: BrowserClient, eventId: string) {
         setInvitation({
           name: result.data.name ?? 'Participante',
           url: link.toString(),
+          emailStatus: result.email,
         })
       }
       await refresh()

@@ -17,7 +17,14 @@ export function InviteParticipantDialog() {
           const name = String(data.get('name')).trim()
           if (!name || people.length >= 15) return
           if (live) {
-            if (await live.run('add_participant', { name })) setModal(null)
+            const email = String(data.get('email') ?? '').trim()
+            if (
+              await live.run('add_participant', {
+                name,
+                ...(email ? { email } : {}),
+              })
+            )
+              setModal(null)
             return
           }
           setPeople([
@@ -51,6 +58,23 @@ export function InviteParticipantDialog() {
             placeholder="¿Quién se suma a la tradición?"
           />
         </label>
+        {live && (
+          <label>
+            Correo electrónico (opcional)
+            <input
+              name="email"
+              type="email"
+              maxLength={254}
+              autoComplete="email"
+              aria-describedby="invitation-email-help"
+              placeholder="familiar@correo.com"
+            />
+            <small id="invitation-email-help" className="field-help">
+              Recibirá su enlace privado por correo. También podrás compartirlo
+              por WhatsApp.
+            </small>
+          </label>
+        )}
         <button className="primary" disabled={live?.busy}>
           <Plus size={16} />{' '}
           {live ? 'Crear invitación' : 'Agregar participante demo'}

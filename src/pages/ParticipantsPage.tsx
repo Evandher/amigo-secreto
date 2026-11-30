@@ -6,6 +6,9 @@ import { useState } from 'react'
 import { Modal } from '../components/UI'
 export function ParticipantsPage() {
   const { people, setPeople, setModal, count, live } = useEventWorkspace()
+  const [inviting, setInviting] = useState<{ id: string; name: string } | null>(
+    null,
+  )
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(
     null,
   )
@@ -73,9 +76,7 @@ export function ParticipantsPage() {
                 <button
                   className="text-button"
                   disabled={live.busy}
-                  onClick={() =>
-                    void live.run('issue_invitation', { participant_id: p.id })
-                  }
+                  onClick={() => setInviting({ id: p.id, name: p.name })}
                 >
                   Reemitir enlace
                 </button>
@@ -105,6 +106,47 @@ export function ParticipantsPage() {
           ? 'Cada persona confirma desde su acceso privado. Reemitir un enlace revoca los enlaces y accesos anteriores de esa persona, conservando su participación.'
           : 'En la versión conectada, cada persona confirmará desde su sesión privada. Aquí puedes simular ese estado.'}
       </p>
+      {inviting && live && (
+        <Modal title="Renovar invitación" close={() => setInviting(null)}>
+          <p className="invitation-note">
+            Se creará un enlace nuevo para {inviting.name}. Los enlaces y
+            accesos anteriores quedarán revocados. Su participación y resultado
+            se conservan.
+          </p>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault()
+              const email = String(
+                new FormData(e.currentTarget).get('email') ?? '',
+              ).trim()
+              if (
+                await live.run('issue_invitation', {
+                  participant_id: inviting.id,
+                  ...(email ? { email } : {}),
+                })
+              )
+                setInviting(null)
+            }}
+          >
+            <label>
+              Correo electrónico (opcional)
+              <input
+                name="email"
+                type="email"
+                maxLength={254}
+                autoComplete="email"
+                placeholder="familiar@correo.com"
+              />
+            </label>
+            <p className="invitation-note">
+              Deja el correo vacío para compartir solo por enlace o WhatsApp.
+            </p>
+            <button className="primary" disabled={live.busy}>
+              Crear nueva invitación
+            </button>
+          </form>
+        </Modal>
+      )}
       {editing && live && (
         <Modal title="Administrar participante" close={() => setEditing(null)}>
           <form

@@ -18,6 +18,9 @@ export function captureArrival(location: Location, history: History) {
     code,
     error,
     mode,
+    passwordSetup:
+      current.pathname === '/auth/callback' &&
+      current.searchParams.get('password') === 'setup',
     callback: current.pathname === '/auth/callback',
   }
 }

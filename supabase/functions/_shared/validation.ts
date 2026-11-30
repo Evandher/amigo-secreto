@@ -57,11 +57,19 @@ export function validateCommand(input: unknown): Command {
   const values = { ...data } as Record<string, unknown>
   if (
     Object.keys(values).some(
-      (k) => !fields[body.action as string].includes(k),
+      (k) =>
+        !fields[body.action as string].includes(k) &&
+        !(
+          k === 'email' &&
+          ['add_participant', 'issue_invitation'].includes(
+            body.action as string,
+          )
+        ),
     ) ||
     fields[body.action].some((k) => !Object.hasOwn(values, k))
   )
     throw new InputError('Solicitud inválida.')
+  if ('email' in values) values.email = validateEmail(values.email)
   for (const key of [
     'event_id',
     'participant_id',
@@ -160,4 +168,20 @@ export function createInvitationToken(): string {
   return Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) =>
     b.toString(16).padStart(2, '0'),
   ).join('')
+}
+
+export function validateEmail(value: unknown): string {
+  if (
+    typeof value !== 'string' ||
+    value.length > 254 ||
+    !/^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$/.test(
+      value,
+    ) ||
+    value.split('@')[0].length > 64 ||
+    value.startsWith('.') ||
+    value.includes('..') ||
+    value.includes('.@')
+  )
+    throw new InputError('Escribe un correo electrónico válido.')
+  return value
 }

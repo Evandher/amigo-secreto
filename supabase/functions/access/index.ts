@@ -1,3 +1,5 @@
+import { readInvitationMailConfig } from '../_shared/invitation-email.ts'
+import { sendInvitationEmail } from '../_shared/send-invitation-email.ts'
 import { createClient } from 'npm:@supabase/supabase-js@2.119.0'
 import { solveDraw } from '../_shared/draw.ts'
 import { readAllowedOrigins } from '../_shared/origins.ts'
@@ -120,6 +122,22 @@ Deno.serve(async (req) => {
       return response(400, { error: 'Solicitud inválida.' })
     }
     const command = validateCommand(body)
+    const email = command.data.email as string | undefined
+    delete command.data.email
+    let mailConfig: ReturnType<typeof readInvitationMailConfig> | undefined
+    if (email) {
+      try {
+        mailConfig = readInvitationMailConfig(
+          (name) => Deno.env.get(name),
+          origins,
+        )
+      } catch {
+        return response(503, {
+          error:
+            'El envío de invitaciones por correo todavía no está configurado. Puedes crear el enlace sin correo y compartirlo por WhatsApp.',
+        })
+      }
+    }
     let token: string | undefined,
       tokenHash: string | null = null
     if (command.action === 'redeem_invitation') {
@@ -222,7 +240,24 @@ Deno.serve(async (req) => {
       return response(400, {
         error: 'La invitación no está disponible. Solicita un enlace nuevo.',
       })
-    return response(200, { data: result.data, ...(token ? { token } : {}) })
+    const emailStatus =
+      email && mailConfig && token
+        ? {
+            email: {
+              accepted: await sendInvitationEmail(
+                mailConfig,
+                email,
+                result.data.name,
+                token,
+              ),
+            },
+          }
+        : {}
+    return response(200, {
+      data: result.data,
+      ...(token ? { token } : {}),
+      ...emailStatus,
+    })
   } catch (error) {
     // No registrar cuerpos, credenciales ni enlaces.
     return response(error instanceof InputError ? 400 : 503, {

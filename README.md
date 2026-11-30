@@ -39,11 +39,11 @@ Abrir la dirección de Vite. Los puertos locales autorizados son 5173 y 5174, co
 
 ## Usar el acceso real
 
-1. Elegir el acceso real y solicitar el enlace con el correo del organizador.
-2. En local, abrir ese correo desde Mailpit; confirmar en el mismo navegador donde se solicitó para completar PKCE.
+1. Elegir el acceso real y entrar con correo y contraseña. La primera vez, pulsar «Crear una cuenta» y elegir una contraseña de al menos 12 caracteres.
+2. Confirmar el correo una vez. En local, abrir el mensaje desde Mailpit en el mismo navegador para completar PKCE. «Olvidé mi contraseña» permite recuperar el acceso.
 3. Crear un evento con fecha y presupuesto. La moneda es USD y la zona es `America/Panama`.
 4. Agregar familiares desde Participantes. Copiar cada enlace individual o abrir WhatsApp para compartirlo manualmente.
-5. El participante abre su enlace y pulsa «Aceptar invitación privada»: se inicia Auth anónimo oficial y se canjea el secreto.
+5. El participante abre su enlace, entra con su cuenta verificada y pulsa «Aceptar invitación privada». Si acaba de registrarse, confirma el correo y vuelve a abrir la invitación original. Después puede entrar desde cualquier dispositivo con correo y contraseña.
 6. Confirmar participación y guardar hasta tres deseos. Solo la persona puede confirmar su ficha y editar sus deseos.
 7. El organizador pulsa «Preparar el sorteo»: revisa confirmados, restricciones y viabilidad. Marca la confirmación explícita y publica. Solo entran de 6 a 15 confirmados; los pendientes quedan fuera.
 8. Cada participante abre «Mi amigo secreto» y «Abrir mi regalo» para ver únicamente su destinatario y sus deseos. Puede volver a consultarlos; el resultado no cambia.
@@ -51,9 +51,9 @@ Abrir la dirección de Vite. Los puertos locales autorizados son 5173 y 5174, co
 
 Los enlaces de invitación se usan una vez y vencen a los 7 días. Las autorizaciones vencen al terminar el día posterior al intercambio, o a los 90 días desde su emisión, lo que ocurra antes. Una identidad Auth representa una sola persona activa por evento. El organizador también puede participar abriendo su propia invitación con su sesión oficial existente.
 
-Reemitir un enlace revoca las invitaciones y autorizaciones anteriores de esa persona, conservando su ficha, deseos, confirmación y asignaciones. Si se pierde una sesión o un enlace ya consumido, solicitar al organizador otro enlace. La sesión se conserva mediante el SDK oficial, no mediante tokens creados por la aplicación.
+Reemitir un enlace revoca las invitaciones y autorizaciones anteriores de esa persona, conservando su ficha, deseos, confirmación y asignaciones. La cuenta vinculada recupera sus intercambios al entrar desde otra sesión Auth vigente. La sesión se conserva mediante el SDK oficial.
 
-La sesión revocada no se reactiva al aceptar el enlace nuevo. Si aún está abierta en el dispositivo, un participante anónimo verá «Renovar mi acceso privado»; al aceptarlo el SDK inicia una sesión nueva. Se advierte que otros intercambios del mismo navegador podrían requerir también un enlace nuevo. Si la sesión usa correo, cerrar sesión, volver a entrar con el correo y abrir otra vez la invitación. No se modifican los deseos ni las asignaciones.
+Los participantes anónimos anteriores pueden usar «Guardar mi acceso con correo y contraseña» desde Mis intercambios, confirmar su correo y crear una contraseña manteniendo su UUID Auth. Si ya perdieron aquella sesión o su correo pertenece a otra cuenta, necesitan una invitación nueva una última vez para vincular esa cuenta de forma segura. El acceso legado permanece compatible durante la transición. Una sesión revocada que necesite renovación debe cerrarse antes de aceptar la nueva invitación.
 
 La pantalla consulta una instantánea del evento; para ver confirmaciones hechas desde otro dispositivo, reabrir o recargar el evento. No se habilitó Realtime innecesariamente.
 

@@ -2,9 +2,10 @@
 
 ## Alcance y flujo
 - Trabajar por fases. Fases 1–4 aprobadas. Fase 5 autorizada: preparar producción y documentar Supabase/Vercel, sin crear recursos remotos ni desplegar. Detenerse antes de la publicación real.
-- Mantener demo separada del acceso real. Organizador: correo verificado y PKCE; participantes: Auth anónimo, invitación de un uso de 7 días. Acceso hasta terminar el día posterior al evento, máximo 90 días. Persistencia mediante SDK oficial y cierre de sesión visible.
+- Mantener demo separada del acceso real. Organizadores y participantes usan correo verificado y contraseña mediante Supabase Auth, con PKCE para confirmación/recuperación. Las sesiones anónimas anteriores conservan acceso y pueden vincularse al mismo UUID Auth verificado. Invitaciones de un uso de 7 días. Acceso hasta terminar el día posterior al evento, máximo 90 días. Persistencia mediante SDK oficial y cierre de sesión visible.
 - Reemitir debe revocar accesos anteriores sin tocar asignaciones. USD y America/Panama por defecto.
 - Participantes y organizadores usarán Supabase Auth; `private.participant_sessions` solo almacena metadatos de autorización ligados a sesiones Auth reales.
+- `private.participant_accounts` conserva la autorización de la cuenta entre sesiones Auth reales. No vincular identidades por nombre o correo suministrado por el cliente. Reemitir o revocar también invalida esta vinculación, conservando confirmación, deseos y asignaciones.
 - No desplegar ni crear recursos de pago sin autorización explícita.
 - Mantener interfaz, errores y documentación en español.
 - Conservar datos demo aislados en `src/demo`; no presentarlos como datos reales.

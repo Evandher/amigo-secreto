@@ -45,10 +45,11 @@ export async function accessRequest<T>(
   client: BrowserClient,
   action: string,
   data: Record<string, unknown> = {},
-): Promise<{ data: T; token?: string }> {
+): Promise<{ data: T; token?: string; email?: { accepted: boolean } }> {
   const result = await client.functions.invoke<{
     data: T
     token?: string
+    email?: { accepted: boolean }
     error?: string
   }>('access', { body: { action, data } })
   if (result.error) {

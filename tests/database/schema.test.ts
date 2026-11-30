@@ -33,7 +33,11 @@ async function count(table: string) {
     .rows[0].n
 }
 async function fails(sql: string, code: string) {
+  await db.exec('savepoint expected_failure')
   await expect(db.exec(sql)).rejects.toMatchObject({ code })
+  await db.exec(
+    'rollback to savepoint expected_failure; release savepoint expected_failure',
+  )
 }
 async function publish() {
   await db.exec(
@@ -85,7 +89,7 @@ describe('integridad PostgreSQL: migraciones reales', () => {
         `select relrowsecurity from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname in ('public','private') and c.relkind='r'`,
       )
     ).rows
-    expect(rows).toHaveLength(9)
+    expect(rows).toHaveLength(10)
     expect(rows.every((r) => r.relrowsecurity)).toBe(true)
   })
   it('impide participantes de otro evento en asignaciones', async () => {
@@ -390,5 +394,147 @@ describe('RLS y privilegios: aislamiento entre eventos e identidades', () => {
         )
       ).rows[0].ok,
     ).toBe(false)
+  })
+})
+
+describe('cuentas verificadas y regreso desde otro dispositivo', () => {
+  async function linkAccount() {
+    await db.exec(
+      `update auth.users set is_anonymous=false,email='cuenta@example.test',email_confirmed_at=now() where id='${user(3)}'`,
+    )
+    await db.exec(
+      `select public.access_command('${user(3)}','90000000-0000-4000-8000-000000000003','list_events','{}')`,
+    )
+  }
+  async function newSession() {
+    await db.exec(
+      `insert into auth.sessions(id,user_id) values('90000000-0000-4000-8000-000000000030','${user(3)}')`,
+    )
+    await db.exec(
+      `delete from auth.sessions where id='90000000-0000-4000-8000-000000000003'`,
+    )
+  }
+  it('conserva confirmacion, deseos y resultado despues de eliminar la sesion anterior', async () => {
+    await publish()
+    await linkAccount()
+    await newSession()
+    const response = await db.query<{
+      result: { recipient: { name: string } }
+    }>(
+      `select public.access_command('${user(3)}','90000000-0000-4000-8000-000000000030','my_result','{"event_id":"${eventA}"}') result`,
+    )
+    expect(response.rows[0].result.recipient.name).toBe('Persona demo 2')
+    expect(await count('private.participant_accounts')).toBe(1)
+    expect(await count('public.assignments')).toBe(6)
+    await asUser(3, 30, false)
+    expect(await count('public.events')).toBe(1)
+    expect(await count('public.assignments')).toBe(1)
+    expect(await count('public.wishes')).toBe(2)
+  })
+  it('exige una sesion Auth real aun cuando la cuenta tiene vinculacion', async () => {
+    await linkAccount()
+    await db.exec(
+      `delete from auth.sessions where id='90000000-0000-4000-8000-000000000003'`,
+    )
+    await fails(
+      `select public.access_command('${user(3)}','90000000-0000-4000-8000-000000000003','list_events','{}')`,
+      '42501',
+    )
+    await asUser(3, 3, false)
+    expect(await count('public.events')).toBe(0)
+  })
+  it('revocar impide regresar y conserva las asignaciones publicadas', async () => {
+    await publish()
+    await linkAccount()
+    await newSession()
+    await db.exec(
+      `select private.revoke_participant_access('${eventA}','${person(1)}')`,
+    )
+    await fails(
+      `select public.access_command('${user(3)}','90000000-0000-4000-8000-000000000030','workspace','{"event_id":"${eventA}"}')`,
+      '42501',
+    )
+    expect(await count('public.assignments')).toBe(6)
+  })
+  it('otra cuenta con el mismo correo no hereda una participacion ajena', async () => {
+    await linkAccount()
+    await db.exec(
+      `update auth.users set is_anonymous=false,email='cuenta@example.test',email_confirmed_at=now() where id='${user(4)}'`,
+    )
+    await fails(
+      `select public.access_command('${user(4)}','90000000-0000-4000-8000-000000000004','workspace','{"event_id":"${eventA}"}')`,
+      '42501',
+    )
+  })
+  it('una cuenta no puede canjear la invitacion de otra persona del mismo evento', async () => {
+    await linkAccount()
+    await db.exec(
+      `insert into private.invitations(event_id,participant_id,token_hash,expires_at) values('${eventA}','${person(2)}',repeat('c',64),now()+interval '7 days')`,
+    )
+    await fails(
+      `select public.access_command('${user(3)}','90000000-0000-4000-8000-000000000003','redeem_invitation','{"token_hash":"${'c'.repeat(64)}"}')`,
+      '42501',
+    )
+  })
+  it('el enlace ya aceptado solo permite regresar a su propia cuenta verificada', async () => {
+    await linkAccount()
+    await newSession()
+    const r = await db.query<{ result: { event_id: string } }>(
+      `select public.access_command('${user(3)}','90000000-0000-4000-8000-000000000030','redeem_invitation','{"token_hash":"${'a'.repeat(64)}"}') result`,
+    )
+    expect(r.rows[0].result.event_id).toBe(eventA)
+    const stranger = await db.query<{ result: { error: string } }>(
+      `select public.access_command('${user(4)}','90000000-0000-4000-8000-000000000004','redeem_invitation','{"token_hash":"${'a'.repeat(64)}"}') result`,
+    )
+    expect(stranger.rows[0].result.error).toBe('invite_invalid')
+  })
+  it('las cuentas anonimas no reciben vinculaciones durables y las privadas no son legibles', async () => {
+    await db.exec(
+      `select public.access_command('${user(3)}','90000000-0000-4000-8000-000000000003','list_events','{}')`,
+    )
+    expect(await count('private.participant_accounts')).toBe(0)
+    await asUser(3)
+    await fails('select * from private.participant_accounts', '42501')
+    await fails(
+      `select private.account_participant('${user(3)}','${eventA}')`,
+      '42501',
+    )
+  })
+  it('no recupera una cuenta cuya autorizacion ya vencio', async () => {
+    await linkAccount()
+    await newSession()
+    await db.exec(
+      `update private.participant_accounts set created_at=now()-interval '2 days',expires_at=now()-interval '1 day' where auth_user_id='${user(3)}'`,
+    )
+    await fails(
+      `select public.access_command('${user(3)}','90000000-0000-4000-8000-000000000030','workspace','{"event_id":"${eventA}"}')`,
+      '42501',
+    )
+  })
+  it('reemitir y volver a entrar conserva el resultado y reemplaza la vinculacion revocada', async () => {
+    await publish()
+    await linkAccount()
+    await newSession()
+    await db.exec(
+      `insert into auth.sessions(id,user_id) values('90000000-0000-4000-8000-000000000001','${user(1)}')`,
+    )
+    await db.exec(
+      `select public.access_command('${user(1)}','90000000-0000-4000-8000-000000000001','issue_invitation','{"event_id":"${eventA}","participant_id":"${person(1)}","token_hash":"${'c'.repeat(64)}"}')`,
+    )
+    await fails(
+      `select public.access_command('${user(3)}','90000000-0000-4000-8000-000000000030','workspace','{"event_id":"${eventA}"}')`,
+      '42501',
+    )
+    await db.exec(
+      `select public.access_command('${user(3)}','90000000-0000-4000-8000-000000000030','redeem_invitation','{"token_hash":"${'c'.repeat(64)}"}')`,
+    )
+    await db.exec(
+      `insert into auth.sessions(id,user_id) values('90000000-0000-4000-8000-000000000031','${user(3)}'); delete from auth.sessions where id='90000000-0000-4000-8000-000000000030'`,
+    )
+    const r = await db.query<{ result: { recipient: { name: string } } }>(
+      `select public.access_command('${user(3)}','90000000-0000-4000-8000-000000000031','my_result','{"event_id":"${eventA}"}') result`,
+    )
+    expect(r.rows[0].result.recipient.name).toBe('Persona demo 2')
+    expect(await count('public.assignments')).toBe(6)
   })
 })

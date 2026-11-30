@@ -92,6 +92,18 @@ export function RealWorkspace({
             Este enlace es solo para {workspace.invitation.name}. Vence en 7
             días y se usa una sola vez. Guárdalo antes de cerrar esta ventana.
           </p>
+          {workspace.invitation.emailStatus && (
+            <p
+              className="invitation-note"
+              role={
+                workspace.invitation.emailStatus.accepted ? 'status' : 'alert'
+              }
+            >
+              {workspace.invitation.emailStatus.accepted
+                ? 'Invitación enviada al servicio de correo. Si no aparece, revisa también la carpeta de spam.'
+                : 'La invitación está creada, pero no pudimos confirmar el envío del correo. Copia este enlace o compártelo por WhatsApp. Puedes reemitirla para intentarlo de nuevo.'}
+            </p>
+          )}
           <label>
             Enlace privado
             <input

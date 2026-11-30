@@ -200,6 +200,14 @@ describe('retirada inmediata de credenciales de la URL', () => {
     expect(r.replacements).toEqual(['/auth/callback'])
     expect(r.arrival.code).toBe('solo-prueba')
   })
+  it('conserva el destino de recuperacion y retira el codigo de la URL', () => {
+    const r = arrive(
+      'https://example.com/auth/callback?password=setup&code=solo-prueba',
+    )
+    expect(r.arrival.passwordSetup).toBe(true)
+    expect(r.arrival.code).toBe('solo-prueba')
+    expect(r.replacements).toEqual(['/auth/callback'])
+  })
   it('mantiene el modo demo separado', () => {
     const r = arrive('https://example.com/?modo=demo')
     expect(r.arrival.mode).toBe('demo')
