@@ -1,8 +1,9 @@
 import { PageHeading } from '../components/PageHeading'
 import { useEventWorkspace } from '../hooks/EventWorkspaceContext'
-import { Heart, Link, Plus, X } from 'lucide-react'
+import { ArrowUpRight, Link, Plus, X } from 'lucide-react'
+import { PineSprig } from '../components/PineSprig'
 export function WishesPage() {
-  const { wishes, setWishes, live } = useEventWorkspace()
+  const { wishes, setWishes, live, flash } = useEventWorkspace()
   if (live && !live.ownParticipantId)
     return (
       <section className="card">
@@ -16,17 +17,17 @@ export function WishesPage() {
   return (
     <>
       <PageHeading
-        title="Pequeñas pistas, grandes sonrisas"
-        description="Tu amigo secreto podrá ver hasta tres ideas de regalo."
-      >
-        <Heart className="gold-text" />
-      </PageHeading>
+        title="Mi lista de deseos"
+        description="Hasta tres pistas para acertar."
+        eyebrow="PEQUEÑAS ILUSIONES"
+        level={1}
+      />
       <div className="wishes-grid">
         {wishes.map((wish, i) => (
           <section className="card wish-card" key={i}>
+            <PineSprig className="wish-sprig" />
             <div className="card-heading">
               <span className="wish-number">0{i + 1}</span>
-              <h3>Mi deseo</h3>
               <button
                 className="icon-button"
                 aria-label={`Eliminar deseo ${i + 1}`}
@@ -38,6 +39,7 @@ export function WishesPage() {
             <label>
               ¿Qué te haría ilusión?
               <textarea
+                placeholder="Algo que te haría ilusión…"
                 maxLength={300}
                 value={wish.description}
                 onChange={(e) =>
@@ -49,6 +51,16 @@ export function WishesPage() {
                 }
               />
             </label>
+            {/^(https?):\/\//i.test(wish.url) && (
+              <a
+                className="wish-link"
+                href={wish.url}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Ver regalo <ArrowUpRight size={15} />
+              </a>
+            )}
             <label>
               <Link size={13} /> Enlace opcional
               <input
@@ -71,21 +83,30 @@ export function WishesPage() {
             className="add-wish"
             onClick={() => setWishes([...wishes, { description: '', url: '' }])}
           >
+            <span className="wish-number">0{wishes.length + 1}</span>
             <Plus size={28} />
-            <strong>Un poquito de inspiración</strong>
+            <strong>Todavía cabe una ilusión</strong>
             <span>Agregar un deseo</span>
           </button>
         )}
       </div>
-      {live && (
-        <button
-          className="primary"
-          disabled={live.busy}
-          onClick={() => void live.run('save_wishes', { wishes })}
-        >
-          {live.busy ? 'Guardando…' : 'Guardar mis deseos'}
-        </button>
-      )}
+      <button
+        className="primary save-wishes"
+        disabled={live?.busy}
+        onClick={() =>
+          live
+            ? void live.run('save_wishes', { wishes })
+            : flash(
+                'Deseos de demostración guardados. Se reinician al recargar.',
+              )
+        }
+      >
+        {live?.busy
+          ? 'Guardando…'
+          : live
+            ? 'Guardar mis deseos'
+            : 'Guardar mis deseos demo'}
+      </button>
       <p className="footnote">
         {live
           ? 'Guarda tus cambios antes de salir de esta pantalla.'

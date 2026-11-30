@@ -1,7 +1,8 @@
 import { ParticipantAvatar } from '../components/ParticipantAvatar'
 import { PageHeading } from '../components/PageHeading'
 import { useEventWorkspace } from '../hooks/EventWorkspaceContext'
-import { Check, Clock3, Plus } from 'lucide-react'
+import { Check, Clock3, MoreHorizontal, Plus } from 'lucide-react'
+import { PineSprig } from '../components/PineSprig'
 import { useState } from 'react'
 import { Modal } from '../components/UI'
 export function ParticipantsPage() {
@@ -20,6 +21,8 @@ export function ParticipantsPage() {
     <>
       <PageHeading
         title="Un lugar para todos"
+        eyebrow="LA LISTA DE INVITADOS"
+        level={1}
         description={`${count} confirmados · ${live?.total ?? people.length} ${(live?.total ?? people.length) === 1 ? 'participante' : 'participantes'}${live ? '' : ' de demostración'}`}
       >
         {(!live || live.role === 'organizer') && (
@@ -42,7 +45,7 @@ export function ParticipantsPage() {
         {people.map((p) => (
           <div className="person" key={p.id}>
             <ParticipantAvatar participant={p} />
-            <div>
+            <div className="person-name">
               <strong>{p.name}</strong>
               <small>
                 {live
@@ -76,42 +79,65 @@ export function ParticipantsPage() {
               </button>
             )}
             {live?.role === 'organizer' && (
-              <div className="person-actions">
-                <button
-                  className="text-button"
-                  disabled={live.busy}
-                  onClick={() => setSettingAccount({ id: p.id, name: p.name })}
+              <details className="person-menu">
+                <summary aria-label={`Opciones para ${p.name}`}>
+                  <MoreHorizontal size={21} aria-hidden="true" />
+                </summary>
+                <div
+                  className="person-actions"
+                  onClick={(e) => {
+                    if ((e.target as Element).closest('button'))
+                      e.currentTarget
+                        .closest('details')
+                        ?.removeAttribute('open')
+                  }}
                 >
-                  Configurar cuenta por correo
-                </button>
-                <button
-                  className="text-button"
-                  disabled={live.busy}
-                  onClick={() => setInviting({ id: p.id, name: p.name })}
-                >
-                  Reemitir enlace
-                </button>
-                <button
-                  className="text-button"
-                  disabled={live.busy}
-                  onClick={() =>
-                    void live.run('revoke_invitation', { participant_id: p.id })
-                  }
-                >
-                  Revocar acceso
-                </button>
-                <button
-                  className="text-button"
-                  disabled={live.busy || live.published}
-                  onClick={() => setEditing({ id: p.id, name: p.name })}
-                >
-                  Administrar
-                </button>
-              </div>
+                  <button
+                    className="text-button"
+                    disabled={live.busy}
+                    onClick={() =>
+                      setSettingAccount({ id: p.id, name: p.name })
+                    }
+                  >
+                    Configurar cuenta por correo
+                  </button>
+                  <button
+                    className="text-button"
+                    disabled={live.busy}
+                    onClick={() => setInviting({ id: p.id, name: p.name })}
+                  >
+                    Reemitir enlace
+                  </button>
+                  <button
+                    className="text-button"
+                    disabled={live.busy}
+                    onClick={() =>
+                      void live.run('revoke_invitation', {
+                        participant_id: p.id,
+                      })
+                    }
+                  >
+                    Revocar acceso
+                  </button>
+                  <button
+                    className="text-button"
+                    disabled={live.busy || live.published}
+                    onClick={() => setEditing({ id: p.id, name: p.name })}
+                  >
+                    Administrar
+                  </button>
+                </div>
+              </details>
             )}
           </div>
         ))}
       </section>
+      <div className="family-flourish" aria-hidden="true">
+        <PineSprig />
+        <span>✦</span>
+        <PineSprig />
+      </div>
+      <p className="family-motto">Cada detalle comienza con alguien.</p>
       <p className="footnote">
         {live
           ? 'Cada persona confirma desde su acceso privado. Reemitir un enlace revoca los enlaces y accesos anteriores de esa persona, conservando su participación.'

@@ -1,21 +1,15 @@
 import { useEventWorkspace } from '../hooks/EventWorkspaceContext'
-import { CalendarDays, Wallet } from 'lucide-react'
+import { CalendarDays, Gift, TreePine } from 'lucide-react'
+import { PineSprig } from './PineSprig'
 export function EventHero() {
   const { event } = useEventWorkspace()
   return (
-    <section className="hero">
+    <section className="hero letter-hero">
+      <PineSprig className="hero-sprig" />
       <div className="hero-copy">
-        <div className="eyebrow">
-          <span /> LA MAGIA ESTÁ EN COMPARTIR
-        </div>
-        <h1>
-          {event.name}
-          <span className="title-star">✳</span>
-        </h1>
-        <p>
-          Un pequeño secreto. Una gran ilusión.
-          <br className="mobile-break" /> Una tradición que nos une.
-        </p>
+        <div className="eyebrow">NUESTRA TRADICIÓN</div>
+        <h1>{event.name}</h1>
+        <p>De nuestra familia, con todo el cariño.</p>
         <div className="hero-details">
           <span>
             <CalendarDays size={16} />
@@ -28,26 +22,21 @@ export function EventHero() {
           </span>
           <i />
           <span>
-            <Wallet size={16} /> ${event.budget} por regalo
+            <Gift size={16} /> USD {event.budget} por regalo
           </span>
         </div>
       </div>
-      <div className="gift-scene" aria-hidden="true">
-        <span className="spark s1">✧</span>
-        <span className="spark s2">✦</span>
-        <span className="spark s3">✧</span>
-        <div className="orbit" />
-        <div className="gift-small">
-          <div />
-        </div>
-        <div className="gift-large">
-          <div className="bow left" />
-          <div className="bow right" />
-          <div className="gift-lid" />
-          <div className="ribbon" />
-          <span className="gift-tag">con cariño ♡</span>
-        </div>
-        <span className="sprig">❋</span>
+      <div className="letter-address" aria-hidden="true">
+        <span>Una ilusión para ti</span>
+        <span className="letter-address-line" />
+        <small>Entregar con una sonrisa</small>
+      </div>
+      <div className="envelope-front" aria-hidden="true">
+        <PineSprig className="envelope-sprig" />
+        <span className="wax-seal">
+          <TreePine size={26} strokeWidth={1.3} />
+        </span>
+        <span className="envelope-signature">con cariño, tu familia</span>
       </div>
     </section>
   )

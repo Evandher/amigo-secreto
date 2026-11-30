@@ -26,7 +26,9 @@ export default function EventWorkspace() {
 export function WorkspaceShell() {
   const { page, event, notice, setNotice, live } = useEventWorkspace()
   return (
-    <div className={live ? 'app-shell live-workspace' : 'app-shell'}>
+    <div
+      className={`app-shell stationery-workspace${live ? ' live-workspace' : ''}`}
+    >
       <EventHeader />
       <main>
         <div className="breadcrumb">
@@ -40,10 +42,19 @@ export function WorkspaceShell() {
           <ChevronRight size={13} />
           <span>{event.name}</span>
         </div>
-        <EventHero />
+        {page === 'Resumen' ? (
+          <EventHero />
+        ) : (
+          <div className="event-running-title">
+            <span />
+            {event.name}
+            <span />
+          </div>
+        )}
         <EventNavigation />
         <AnimatePresence mode="wait">
           <motion.div
+            className="workspace-page"
             key={page}
             initial={{ opacity: 0, y: 7 }}
             animate={{ opacity: 1, y: 0 }}

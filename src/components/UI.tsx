@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react'
-import { X, Gift } from 'lucide-react'
+import { X, Mail, Star } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 export function Brand() {
   return (
     <span className="brand">
       <span className="brand-icon">
-        <Gift size={23} />
+        <Mail size={26} strokeWidth={1.2} />
+        <Star className="brand-star" size={9} fill="currentColor" />
       </span>
       <span>
         amigo<span className="brand-light"> secreto</span>

@@ -1,11 +1,12 @@
 import { useEventWorkspace } from '../hooks/EventWorkspaceContext'
-import { Gift, Users, Heart, LockKeyhole } from 'lucide-react'
+import { House, Gift, Users, Heart } from 'lucide-react'
 import { pages } from '../types/workspace'
-const icons = [Gift, Users, Heart, LockKeyhole]
+const icons = [House, Users, Heart, Gift]
+const labels = ['Inicio', 'Familia', 'Deseos', 'Mi regalo']
 export function EventNavigation() {
-  const { page, setPage, people } = useEventWorkspace()
+  const { page, setPage, people, live } = useEventWorkspace()
   return (
-    <nav aria-label="Navegación del evento">
+    <nav className="event-navigation" aria-label="Navegación del evento">
       {pages.map((item, i) => {
         const Icon = icons[i]
         return (
@@ -16,9 +17,9 @@ export function EventNavigation() {
             onClick={() => setPage(item)}
           >
             <Icon size={17} />
-            {item}
+            <span>{labels[i]}</span>
             {item === 'Participantes' && (
-              <span className="nav-count">{people.length}</span>
+              <span className="nav-count">{live?.total ?? people.length}</span>
             )}
           </button>
         )

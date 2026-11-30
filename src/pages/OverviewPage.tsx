@@ -1,11 +1,10 @@
 import { ParticipantAvatar } from '../components/ParticipantAvatar'
-import { PageHeading } from '../components/PageHeading'
+import { ExchangeCountdown } from '../components/ExchangeCountdown'
+import { PineSprig } from '../components/PineSprig'
 import { DrawPanel } from '../components/DrawPanel'
 import { useEventWorkspace } from '../hooks/EventWorkspaceContext'
 import {
   ArrowRight,
-  CalendarDays,
-  Clock3,
   Heart,
   LockKeyhole,
   Settings2,
@@ -14,15 +13,15 @@ import {
   Users,
 } from 'lucide-react'
 export function OverviewPage() {
-  const { setPage, event, people, setModal, days, count, flash, live } =
-    useEventWorkspace()
+  const { setPage, people, setModal, count, live } = useEventWorkspace()
   const total = live?.total ?? people.length
   return (
     <>
-      <PageHeading
-        title="Todo listo para crear recuerdos"
-        description="Así va nuestro intercambio de este año."
-      >
+      <ExchangeCountdown />
+      <div className="overview-tools">
+        <span className="overline">
+          {live ? 'NUESTRO INTERCAMBIO' : 'UN POQUITO DE MAGIA · DEMO'}
+        </span>
         {(!live || live.role === 'organizer') && (
           <button
             className="text-button"
@@ -32,7 +31,7 @@ export function OverviewPage() {
             <Settings2 size={16} /> Editar evento
           </button>
         )}
-      </PageHeading>
+      </div>
       <div className="dashboard-grid">
         <div className="main-column">
           <section className="card participants-card">
@@ -40,12 +39,19 @@ export function OverviewPage() {
               <span className="label-icon">
                 <Users size={19} />
               </span>
-              <h3>La familia se está reuniendo</h3>
+              <h3>
+                {count === total && total > 0
+                  ? 'La familia está lista'
+                  : 'La familia se está reuniendo'}
+              </h3>
               <span className="badge">
                 {live?.published ? 'Sorteado' : 'En preparación'}
               </span>
             </div>
-            <p>Cuantos más seamos, más magia compartimos.</p>
+            <p>
+              {total} {total === 1 ? 'participante' : 'participantes'} · {count}{' '}
+              {count === 1 ? 'confirmado' : 'confirmados'}
+            </p>
             <div className="avatar-stack">
               {people.slice(0, 6).map((p) => (
                 <ParticipantAvatar key={p.id} participant={p} title={p.name} />
@@ -86,7 +92,11 @@ export function OverviewPage() {
             </div>
             <div>
               <span className="overline">EL MOMENTO MÁS ESPERADO</span>
-              <h3>¿A quién le sacarás una sonrisa?</h3>
+              <h3>
+                {live?.published
+                  ? 'Cada regalo guarda un secreto'
+                  : 'Una sonrisa está por llegar'}
+              </h3>
               <p>
                 {live?.published
                   ? 'El sorteo ya está publicado.'
@@ -99,15 +109,9 @@ export function OverviewPage() {
               ) : (
                 <button
                   className="primary"
-                  disabled={!!live}
-                  title={live ? 'El sorteo aún no está disponible' : undefined}
-                  onClick={() =>
-                    flash(
-                      'Esta demo no genera asignaciones. Entra al acceso privado para realizar un sorteo real.',
-                    )
-                  }
+                  onClick={() => setPage('Mi amigo secreto')}
                 >
-                  <Sparkles size={16} /> Preparar el sorteo{' '}
+                  <Sparkles size={16} /> Ver mi regalo demo{' '}
                   <ArrowRight size={16} />
                 </button>
               )}
@@ -124,27 +128,14 @@ export function OverviewPage() {
           </section>
         </div>
         <aside>
-          <section className="countdown-card">
-            <span className="overline">
-              <Clock3 size={14} /> LA ILUSIÓN YA TIENE FECHA
-            </span>
-            <div className="day-number">
-              {days}
-              <span>días</span>
-            </div>
-            <h3>para regalar sonrisas</h3>
-            <div className="countdown-line" />
+          <section className="postcard-note">
+            <PineSprig />
             <p>
-              <CalendarDays size={15} />{' '}
-              {new Intl.DateTimeFormat('es', {
-                day: 'numeric',
-                month: 'long',
-                timeZone: 'America/Panama',
-              }).format(new Date(`${event.date}T12:00:00-05:00`))}
+              El mejor regalo
+              <br />
+              <em>es pensar en el otro.</em>
             </p>
-            <span className="countdown-star" aria-hidden="true">
-              ✳
-            </span>
+            <span>UN INTERCAMBIO, MUCHAS ILUSIONES</span>
           </section>
           <section className="card rules-card">
             <span className="label-icon">
