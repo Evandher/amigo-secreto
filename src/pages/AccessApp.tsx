@@ -7,6 +7,7 @@ import type { EventRow } from '../services/supabase/database.types'
 import type { captureArrival } from '../services/supabase/arrival'
 import { RealWorkspace } from './RealWorkspace'
 import { AccountAccessForm } from '../components/AccountAccessForm'
+import { ExchangeLobby } from '../components/ExchangeLobby'
 
 export function AccessApp({
   client,
@@ -26,6 +27,9 @@ export function AccessApp({
     [message, setMessage] = useState('')
   const [events, setEvents] = useState<EventRow[]>([]),
     [selected, setSelected] = useState<string | null>(null)
+  const [eventsLoading, setEventsLoading] = useState(true)
+  const [eventsFailed, setEventsFailed] = useState(false)
+  const [eventsRetry, setEventsRetry] = useState(0)
   const [invitePending, setInvitePending] = useState(arrival.invitation)
   const [renewalRequired, setRenewalRequired] = useState(false)
   const [organizerLogin, setOrganizerLogin] = useState(false)
@@ -82,17 +86,25 @@ export function AccessApp({
       return
     }
     let active = true
+    setEventsLoading(true)
+    setEventsFailed(false)
     accessRequest<EventRow[]>(client, 'list_events')
       .then((r) => {
         if (active) setEvents(r.data)
       })
       .catch((e) => {
-        if (active) setError(e.message)
+        if (active) {
+          setError(e.message)
+          setEventsFailed(true)
+        }
+      })
+      .finally(() => {
+        if (active) setEventsLoading(false)
       })
     return () => {
       active = false
     }
-  }, [client, session, loading, invitePending, selected])
+  }, [client, session, loading, invitePending, selected, eventsRetry])
   async function logout() {
     if (!client) return
     setBusy(true)
@@ -124,7 +136,13 @@ export function AccessApp({
       />
     )
   return (
-    <div>
+    <div
+      className={
+        session && !invitePending && !passwordSetup
+          ? 'stationery-workspace exchange-access'
+          : ''
+      }
+    >
       <header>
         <div className="header-inner">
           <Brand />
@@ -262,99 +280,119 @@ export function AccessApp({
             </a>
           </section>
         ) : (
-          <section className="card">
-            <span className="overline">TUS TRADICIONES</span>
-            <h2>Mis intercambios</h2>
-            {events.length === 0 ? (
-              <p>
-                {session.user.is_anonymous
-                  ? 'Vincula tu acceso a un correo para volver desde cualquier dispositivo.'
-                  : 'Aún no tienes intercambios. Abre tu invitación original para unirte o crea un evento.'}
-              </p>
-            ) : (
-              events.map((ev) => (
+          <>
+            {eventsLoading ? (
+              <section className="card" role="status">
+                Buscando tus intercambios…
+              </section>
+            ) : eventsFailed ? (
+              <section className="card">
+                <h1>No pudimos cargar tus intercambios</h1>
+                <p>
+                  Esto no significa que hayas perdido tu participación.
+                  Comprueba tu conexión y vuelve a intentar.
+                </p>
                 <button
-                  className="event-list-item"
-                  key={ev.id}
-                  onClick={() => setSelected(ev.id)}
-                >
-                  <strong>{ev.name}</strong>
-                  <span>
-                    {ev.delivery_date} · USD {ev.budget}
-                  </span>
-                </button>
-              ))
-            )}
-            {!session.user.is_anonymous && (
-              <button
-                className="text-button"
-                onClick={() => setPasswordSetup(true)}
-              >
-                Cambiar mi contraseña
-              </button>
-            )}
-            {!session.user.is_anonymous && (
-              <>
-                <h3 className="create-event-title">Crear un intercambio</h3>
-                <form
-                  onSubmit={async (e) => {
-                    e.preventDefault()
-                    const data = new FormData(e.currentTarget)
-                    setBusy(true)
+                  className="primary"
+                  onClick={() => {
                     setError('')
-                    try {
-                      const result = await accessRequest<EventRow>(
-                        client,
-                        'create_event',
-                        {
-                          name: String(data.get('name')).trim(),
-                          date: String(data.get('date')),
-                          budget: Number(data.get('budget')),
-                        },
-                      )
-                      setSelected(result.data.id)
-                    } catch (e) {
-                      setError((e as Error).message)
-                    } finally {
-                      setBusy(false)
-                    }
+                    setEventsRetry((n) => n + 1)
                   }}
                 >
-                  <label>
-                    Nombre del evento
-                    <input name="name" required minLength={3} maxLength={70} />
-                  </label>
-                  <label>
-                    Fecha de entrega
-                    <input name="date" type="date" required />
-                  </label>
-                  <label>
-                    Presupuesto por regalo (USD)
-                    <input
-                      name="budget"
-                      type="number"
-                      min={1}
-                      max={10000}
-                      step="0.01"
-                      defaultValue={35}
-                      required
-                    />
-                  </label>
-                  <button className="primary" disabled={busy}>
-                    {busy ? 'Creando…' : 'Crear evento'}
-                  </button>
-                </form>
-              </>
+                  Volver a intentar
+                </button>
+              </section>
+            ) : (
+              <ExchangeLobby events={events} select={setSelected}>
+                {!session.user.is_anonymous && (
+                  <>
+                    <form
+                      onSubmit={async (e) => {
+                        e.preventDefault()
+                        const data = new FormData(e.currentTarget)
+                        setBusy(true)
+                        setError('')
+                        try {
+                          const result = await accessRequest<EventRow>(
+                            client,
+                            'create_event',
+                            {
+                              name: String(data.get('name')).trim(),
+                              date: String(data.get('date')),
+                              budget: Number(data.get('budget')),
+                            },
+                          )
+                          setSelected(result.data.id)
+                        } catch (e) {
+                          setError((e as Error).message)
+                        } finally {
+                          setBusy(false)
+                        }
+                      }}
+                    >
+                      <label>
+                        Nombre del evento
+                        <input
+                          name="name"
+                          required
+                          minLength={3}
+                          maxLength={70}
+                        />
+                      </label>
+                      <label>
+                        Fecha de entrega
+                        <input name="date" type="date" required />
+                      </label>
+                      <label>
+                        Presupuesto por regalo (USD)
+                        <input
+                          name="budget"
+                          type="number"
+                          min={1}
+                          max={10000}
+                          step="0.01"
+                          defaultValue={35}
+                          required
+                        />
+                      </label>
+                      <button className="primary" disabled={busy}>
+                        {busy ? 'Creando…' : 'Crear evento'}
+                      </button>
+                    </form>
+                  </>
+                )}
+              </ExchangeLobby>
             )}
-            {session.user.is_anonymous && (
+            <section className="lobby-account">
+              <h2>Mi cuenta</h2>
+              {!session.user.is_anonymous && (
+                <button
+                  className="text-button"
+                  onClick={() => setPasswordSetup(true)}
+                >
+                  Cambiar mi contraseña
+                </button>
+              )}
               <button
                 className="text-button"
-                onClick={() => setOrganizerLogin(true)}
+                disabled={busy}
+                onClick={() => void logout()}
               >
-                Guardar mi acceso con correo y contraseña
+                Cerrar sesión
               </button>
-            )}
-          </section>
+              {session.user.is_anonymous && (
+                <button
+                  className="text-button"
+                  onClick={() => setOrganizerLogin(true)}
+                >
+                  Guardar mi acceso con correo y contraseña
+                </button>
+              )}
+            </section>
+            <p className="lobby-footer">
+              Hecho para compartir · © {new Date().getFullYear()} Evandev
+            </p>
+          </>
         )}
       </main>
     </div>

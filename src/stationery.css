@@ -1255,6 +1255,7 @@
     right: 16px;
     width: auto;
     max-width: none;
+    transform: none;
   }
 }
 @media (max-width: 420px) {
@@ -1285,5 +1286,211 @@
   }
   .stationery-workspace .person {
     gap: 8px;
+  }
+}
+
+/* Entrada clara al intercambio y avisos fuera de contenedores animados. */
+.stationery-workspace.exchange-access .access-page {
+  max-width: 820px;
+  padding-top: 40px;
+}
+.lobby-intro {
+  text-align: center;
+  margin-bottom: 32px;
+}
+.lobby-intro h1 {
+  font-family: Georgia, serif;
+  font-size: clamp(32px, 5vw, 46px);
+  line-height: 1.12;
+  margin: 14px 0;
+  color: #123d32;
+}
+.lobby-intro > p:last-child {
+  color: #40564a;
+  line-height: 1.6;
+  max-width: 520px;
+  margin-inline: auto;
+}
+.exchange-list {
+  display: grid;
+  gap: 28px;
+}
+.exchange-entry {
+  border: 1px solid #cbb98d;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #fbf5e8;
+  box-shadow: 0 12px 35px #123d3212;
+}
+.exchange-entry-letter {
+  position: relative;
+  background: #123d32;
+  color: #f6eedd;
+  padding: 35px 32px 48px;
+}
+.exchange-entry-sprig {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  width: 100px;
+  opacity: 0.6;
+  color: #c7a45a;
+}
+.exchange-entry-label {
+  color: #e5cf91;
+  font-size: 11px;
+  letter-spacing: 2px;
+}
+.exchange-entry-letter h2 {
+  font-family: Georgia, serif;
+  color: #f6eedd;
+  font-size: clamp(30px, 5vw, 40px);
+  line-height: 1.18;
+  margin: 18px 0 24px;
+  max-width: 90%;
+  overflow-wrap: anywhere;
+}
+.exchange-entry-letter p {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin: 12px 0;
+}
+.exchange-entry-letter p svg {
+  color: #dcc381;
+  flex-shrink: 0;
+}
+.exchange-entry-action {
+  position: relative;
+  padding: 30px 25px 18px;
+  text-align: center;
+  border-top: 1px solid #cfbb8a;
+}
+.entry-seal {
+  position: absolute;
+  top: -25px;
+  left: calc(50% - 24px);
+  border: 3px double #d69a74;
+  border-radius: 50%;
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  background: #963c32;
+  color: #f1dab6;
+}
+.exchange-entry-action .primary {
+  width: 100%;
+  min-height: 58px;
+  font-size: 18px;
+  justify-content: center;
+  gap: 16px;
+}
+.exchange-entry-action p {
+  font-family: Georgia, serif;
+  font-style: italic;
+  font-size: 17px;
+  color: #40564a;
+  margin: 15px 0 0;
+}
+.organize-exchange {
+  margin-top: 28px;
+  border: 1px solid #b4b197;
+  border-radius: 10px;
+  background: #fbf5e8;
+}
+.organize-exchange > summary {
+  padding: 17px 20px;
+  min-height: 56px;
+  cursor: pointer;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  color: #123d32;
+  font-weight: 600;
+}
+.organize-exchange > summary::after {
+  content: '+';
+  margin-left: auto;
+}
+.organize-exchange[open] > summary::after {
+  content: '−';
+}
+.organize-exchange-form {
+  padding: 0 22px 22px;
+}
+.lobby-account {
+  padding: 26px 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+  border-bottom: 1px solid #dfceb0;
+}
+.lobby-account h2 {
+  width: 100%;
+  font-family: Georgia, serif;
+  font-size: 24px;
+  margin: 0 0 3px;
+}
+.lobby-account button {
+  min-height: 44px;
+}
+.lobby-footer {
+  text-align: center;
+  font-size: 12px;
+  color: #536454;
+  margin: 24px 0;
+}
+.notice.workspace-notice {
+  z-index: 1000;
+  font-size: 15px;
+  border: 1px solid #c7a45a;
+  padding: 15px 18px;
+  gap: 12px;
+}
+.workspace-notice > span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.workspace-notice .icon-button {
+  color: #f6eedd;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+}
+@media (max-width: 640px) {
+  .stationery-workspace.exchange-access .access-page {
+    padding: 28px 16px 25px;
+  }
+  .exchange-access header .demo-pill {
+    display: none;
+  }
+  .exchange-access .header-inner {
+    padding-inline: 16px;
+    gap: 10px;
+  }
+  .exchange-access .header-actions button {
+    font-size: 12px;
+    min-height: 44px;
+  }
+  .exchange-entry-letter {
+    padding: 28px 23px 38px;
+  }
+  .exchange-entry-action {
+    padding-inline: 18px;
+  }
+  .exchange-entry-action .primary {
+    font-size: 17px;
+  }
+  .notice.workspace-notice {
+    left: 12px;
+    right: 12px;
+    bottom: calc(90px + env(safe-area-inset-bottom, 0px));
+    transform: none;
+    width: auto;
+    max-width: none;
+    max-height: 35dvh;
+    overflow-y: auto;
   }
 }

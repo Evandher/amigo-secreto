@@ -1,4 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react'
+import { createPortal } from 'react-dom'
 import { ChevronRight, X } from 'lucide-react'
 import { useDemoWorkspace } from '../hooks/useDemoWorkspace'
 import {
@@ -69,18 +70,25 @@ export function WorkspaceShell() {
         </AnimatePresence>
         <EventFooter />
       </main>
-      {notice && (
-        <div className="notice" role="status">
-          <span>{notice}</span>
-          <button
-            className="icon-button"
-            aria-label="Cerrar aviso"
-            onClick={() => setNotice('')}
+      {notice &&
+        createPortal(
+          <div
+            className="notice workspace-notice"
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
           >
-            <X size={18} />
-          </button>
-        </div>
-      )}
+            <span>{notice}</span>
+            <button
+              className="icon-button"
+              aria-label="Cerrar aviso"
+              onClick={() => setNotice('')}
+            >
+              <X size={18} />
+            </button>
+          </div>,
+          document.body,
+        )}
       <EventDialogs />
     </div>
   )

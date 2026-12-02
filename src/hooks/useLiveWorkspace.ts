@@ -106,7 +106,9 @@ export function useLiveWorkspace(client: BrowserClient, eventId: string) {
             : 'La vinculación está preparada, pero no pudimos confirmar el envío. Revisa el correo y vuelve a intentar.'
           : action === 'draw_execute'
             ? 'Sorteo publicado. Cada participante puede abrir su regalo privado.'
-            : 'Cambios guardados.',
+            : action === 'save_wishes'
+              ? 'Tus deseos se guardaron correctamente.'
+              : 'Cambios guardados.',
       )
       return true
     } catch (e) {
